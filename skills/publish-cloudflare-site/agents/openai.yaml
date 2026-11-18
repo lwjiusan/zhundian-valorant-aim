@@ -1,0 +1,13 @@
+interface:
+  display_name: Cloudflare 一键发布
+  short_description: 安全上传 GitHub 并自动部署到 Cloudflare
+  default_prompt: 使用 $publish-cloudflare-site 将当前网站安全上传到 GitHub 私有仓库，并部署到 Cloudflare。
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

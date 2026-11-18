@@ -34,6 +34,8 @@ dist 作为 HTTPS 静态目录。电脑 Chrome / Edge 优先，需用户按空�
 
 本次云浏览器已验收首页、准备页及入口。该浏览器 WebGL 不可用且 Pointer Lock 返回 WrongDocumentError，因此无法在该环境完成真实鼠标转角或完整操作测试。逻辑模拟不替代本机鼠标、物理距离及游戏内验证。
 
+正式地址：https://wa.laiborui.top/ 。Cloudflare Worker `zhundian-valorant-aim` 使用 Workers Static Assets，仓库 `main` 分支通过 Workers Builds 自动部署（部署命令 `npx wrangler deploy`）。仅绑定 `wa.laiborui.top` 这个 Custom Domain。
+
 ## 公开参考
 
 独立实现一般方法，没有复制授权未确认的项目代码。来源不验证本产品准确性。

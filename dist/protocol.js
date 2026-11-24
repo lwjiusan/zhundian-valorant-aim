@@ -44,7 +44,12 @@ function analysis(session){
  return{final,fine,coarse,best,second,tol,near,usable:usable.length,lag,calBad,enough,stable,raw,eligible,single,preferred,reference,corrections,tracking:trackTime?observe.reduce((s,r)=>s+r.onTime,0)/trackTime:null,edge:deep&&fine.length>0&&(preferred===Math.min(...(session.fineValues||[]))||preferred===Math.max(...(session.fineValues||[]))),agreement,scope:deep?'深入比较；实验性判断':'短时实际比较；优先试用建议'};
 }
 // New targets are relative to the current aim; turn inward at room bounds without snapping the camera.
-function targetAngles(originYaw,originPitch,dx,dy){const inward=(origin,d,limit)=>Math.abs(origin+d)<=limit?origin+d:Math.abs(origin-d)<=limit?origin-d:clamp(origin+d,-limit,limit);const yaw=inward(originYaw,dx,.5),pitch=inward(originPitch,dy,.22);return{yaw,pitch,deltaYaw:yaw-originYaw,deltaPitch:pitch-originPitch};}
+function targetAngles(originYaw,originPitch,dx,dy,maxPitch=.22){
+ const inward=(origin,d,limit)=>Math.abs(origin+d)<=limit?origin+d:Math.abs(origin-d)<=limit?origin-d:clamp(origin+d,-limit,limit);
+ const yaw=inward(originYaw,dx,.5);let pitch=inward(originPitch,dy,.22);
+ if(pitch>maxPitch){const reflected=originPitch-(pitch-originPitch);pitch=reflected>=-.22&&reflected<=maxPitch?reflected:maxPitch;}
+ return{yaw,pitch,deltaYaw:yaw-originYaw,deltaPitch:pitch-originPitch};
+}
 const pathCache=new Map();
 function trackingPath(t,seed){let points=pathCache.get(seed);if(!points){const r=rng(seed);points=[{x:0,y:0}];for(let i=1;i<55;i++)points.push({x:(r()-.5)*.50,y:(r()-.5)*.10});if(pathCache.size>64)pathCache.delete(pathCache.keys().next().value);pathCache.set(seed,points);}const interval=1.15,k=Math.floor(Math.max(0,t)/interval),u=(Math.max(0,t)%interval)/interval,s=u*u*(3-2*u),a=points[k%points.length],b=points[(k+1)%points.length];return{yaw:a.x+(b.x-a.x)*s,pitch:a.y+(b.y-a.y)*s};}
 const api={VERSION,YAW,mean,median,mad,rng,shuffle,roundSens,fromCm,cm360,create,blocks,firstMovement,fitGain,recordMetrics,aggregate,refineValues,advance,kindAt,analysis,trackingPath,targetAngles};root.Protocol=api;if(typeof module!=='undefined')module.exports=api;

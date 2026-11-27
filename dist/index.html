@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101619"><meta name="description" content="分析瞄准轨迹、速度与准确度。3分钟获取初步灵敏度建议，20分钟深入比较验证，专为无畏契约鼠标玩家设计。">
 <meta name="baidu-site-verification" content="codeva-KaKEPMsHsP" />
-<title>准点灵敏度测试</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css?v=2.2.0-crosshair-layout"></head><body>
+<title>准点灵敏度测试</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css?v=2.2.0-prepare"></head><body>
 <header class="nav"><a class="brand" href="#home"><span class="brand-mark">⌖</span><b>准点</b><small>ZHUNDIAN</small></a><nav><button data-go="home" class="nav-link active">开始测试</button><button data-go="history" class="nav-link">测试记录 <span id="history-count">0</span></button><button id="method-btn" class="nav-link">测试原理 ↗</button></nav><span class="profile-tag"><i></i> VALORANT PROFILE</span></header>
 <main id="home" class="page">
 <section class="hero"><div class="hero-copy"><div class="eyebrow"><i></i>无畏契约 · 鼠标灵敏度测定</div><h1>你的灵敏度，<br><em>适合</em>现在的你吗？</h1><p class="hero-desc">换了鼠标，或总找不到舒服的手感？<br>分析真实瞄准表现，让调整更有依据。</p><div class="hero-signals"><span>看轨迹</span><span>看速度</span><span>看准确度</span></div><div class="hero-actions"><button class="primary" data-start="quick">开始3分钟测试 <span>↗</span></button><button class="outline" data-start="deep">20分钟，深入验证</button></div><p class="micro-copy">无需原灵敏度 · 无需下载 · 电脑鼠标即可</p></div><div class="hero-visual"><div class="visual-top"><span><i></i> ZHUNDIAN / RANGE 02</span><span>实时靶场预览</span></div><canvas id="preview" aria-label="实时渲染的第一人称靶场预览"></canvas><div class="scene-label label-one">首次落点 <span></span></div><div class="scene-label label-two">回拉修正 <span></span></div><div class="visual-bottom"><b>从动作里，找到调整方向。</b><span>输入 DPI 后开始 · 基础灵敏度</span></div></div></section>
@@ -8,9 +8,24 @@
 <section class="method-strip"><h2>你的建议，是这样来的</h2><div class="method-steps"><div><b>01</b>记录瞄准动作</div><span>→</span><div><b>02</b>算法分析规律</div><span>→</span><div><b>03</b>比较并给出建议</div></div><p>给出优先试用值，并说明把握程度；有效数据不足时建议复测。<button class="text-link" id="home-method">了解方法与边界 ↗</button></p></section>
 <section class="home-finish"><div class="eyebrow">YOUR MOUSE. YOUR SENS.</div><h2>先测一次，再决定怎么调。</h2><div class="finish-options"><button data-start="quick" class="finish-option featured"><span class="finish-icon">ϟ</span><div><h3>3分钟快速测定</h3><p>轨迹分析 + 短验证，获取初步调整方向</p></div><b>↗</b></button><button data-start="deep" class="finish-option"><span class="finish-icon">≋</span><div><h3>20分钟深入验证</h3><p>更多样本、交叉比较与独立复核</p></div><b>↗</b></button></div><p class="experiment-note">实验性个人设置工具。推荐针对当前设备、状态和任务，需要到游戏中验证。</p></section><div id="resume-banner" class="resume-banner" hidden><div><b>还有一场未完成的挑战</b><p id="resume-desc"></p></div><button class="outline" id="resume-btn">继续挑战 →</button><button class="text-link" id="discard-session">放弃</button></div>
 </main>
-<main id="prepare" class="page" hidden><div class="prepare-heading"><div class="journey"><span class="on">准备</span><b>›</b><span>挑战</span><b>›</b><span>报告</span></div><h1>准备好，就开打。</h1><p>确认鼠标 DPI，其他交给系统。</p></div><div class="prepare-grid"><section class="tutorial-panel"><article><div class="mini-range"><span class="mini-target"></span><span class="mini-cross">⌖</span></div><div><h3>左键点目标</h3><p>每个目标只点一次，尽量又快又准。</p></div></article><article><div class="mini-range tracking-mini"><span class="mini-target"></span><span class="mini-cross">⌖</span></div><div><h3>准星跟住橙球</h3><p>跟随时不用点击，保持自然操作。</p></div></article><article><div class="mini-range"><kbd>空格</kbd></div><div><h3>空格开始，Esc 暂停</h3><p>每段等你确认后才出球；中断区段可重测。</p></div></article>
-<form id="crosshair-form" class="crosshair-form" aria-labelledby="crosshair-label">
- <div class="crosshair-heading"><label id="crosshair-label" for="crosshair-code">导入准星 <span>可选</span></label><button id="crosshair-reset" type="button" hidden>恢复默认</button></div>
+<main id="prepare" class="page" hidden>
+ <div class="prepare-heading">
+  <div class="journey" aria-label="测试流程"><span class="on">准备</span><b aria-hidden="true">·</b><span>挑战</span><b aria-hidden="true">·</b><span>报告</span></div>
+  <h1>准备好，就开打。</h1>
+  <p>确认鼠标 DPI，即可开始测试。</p>
+ </div>
+ <div class="prepare-grid">
+  <section class="prepare-guide" aria-labelledby="prepare-guide-title">
+   <h2 id="prepare-guide-title">操作提示</h2>
+   <ul>
+    <li><span class="guide-icon guide-click" aria-hidden="true"></span><b>左键点目标</b></li>
+    <li><span class="guide-icon guide-track" aria-hidden="true"></span><b>准星跟住橙球</b></li>
+    <li><span class="guide-icon" aria-hidden="true"><kbd>空格</kbd></span><b>空格开始 · Esc 暂停</b></li>
+   </ul>
+   <details class="prepare-crosshair">
+    <summary><b>导入准星</b><span>可选</span></summary>
+    <form id="crosshair-form" class="crosshair-form" aria-labelledby="crosshair-label">
+ <div class="crosshair-heading"><label id="crosshair-label" for="crosshair-code">准星代码</label><button id="crosshair-reset" type="button" hidden>恢复默认</button></div>
  <div class="crosshair-controls">
   <input id="crosshair-code" type="text" placeholder="粘贴《无畏契约》准星代码" maxlength="1024" autocomplete="off" spellcheck="false" aria-describedby="crosshair-status">
   <button id="crosshair-import" type="submit">导入</button>
@@ -18,14 +33,32 @@
  <div class="crosshair-preview"><span>准星预览</span><canvas id="crosshair-preview" aria-hidden="true"></canvas></div>
  <p id="crosshair-status" class="input-help" role="status">仅用于第一人称靶场。</p>
 </form>
-</section>
-<section class="settings-panel"><div class="panel-title"><h2 id="selected-title">快速测定</h2><span id="selected-time">约3分钟</span></div>
-<div class="form-row"><label for="dpi">鼠标 DPI</label><input id="dpi" type="number" min="100" max="32000" step="1" value="800" inputmode="numeric"></div><div class="dpi-presets" role="group" aria-label="DPI快捷设置"><button data-dpi="400">400</button><button data-dpi="800" class="selected">800</button><button data-dpi="1600">1600</button><button data-dpi="3200">3200</button></div><p class="input-help">在鼠标软件中确认，测试全程保持不变。</p>
-<button id="cal-open" class="disclosure">距离校准 · 可选 <span id="cal-status">未测量　⌄</span></button><details class="advanced"><summary>更多体验选项</summary><div class="mode-toggle" role="group" aria-label="测试画面"><button data-mode="fps" class="selected">第一人称 · 推荐</button><button data-mode="flat">平面体验</button></div><p id="mode-help">第一人称用于生成可映射到游戏的设置建议。</p><label class="sound-option"><input id="sound" type="checkbox" checked>轻量命中音效</label></details><div class="no-baseline"><span></span>无需填写原游戏灵敏度<span></span></div><button id="prepare-start" class="primary full">进入靶场 <span>↗</span></button><p class="capture-help">进入后按空格开始，允许网页捕获鼠标；Esc 可释放。</p><div id="prepare-error" class="notice" role="alert" hidden></div><p class="input-help" id="prepare-explanation">3分钟是有效测试时长；暂停后重测区段的时间另计。</p></section></div><div class="prepare-flow" id="prepare-flow"></div></main>
+   </details>
+  </section>
+  <section class="settings-panel">
+   <div class="panel-title"><h2 id="selected-title">快速测定</h2><span id="selected-time">约3分钟</span></div>
+   <div class="form-row"><label for="dpi">鼠标 DPI</label><input id="dpi" type="number" min="100" max="32000" step="1" value="800" inputmode="numeric"></div><div class="dpi-presets" role="group" aria-label="DPI快捷设置"><button data-dpi="400">400</button><button data-dpi="800" class="selected">800</button><button data-dpi="1600">1600</button><button data-dpi="3200">3200</button></div>
+   <button id="cal-open" class="disclosure" type="button" aria-haspopup="dialog" aria-controls="cal-dialog">
+    <span class="calibration-label">距离校准</span>
+    <span id="cal-recommend">推荐一定要先测量这个！</span>
+    <span id="cal-status">未测量</span>
+   </button>
+   <details class="advanced"><summary>更多体验选项</summary><div class="mode-toggle" role="group" aria-label="测试画面"><button data-mode="fps" class="selected">第一人称 · 推荐</button><button data-mode="flat">平面体验</button></div><p id="mode-help">第一人称用于生成可映射到游戏的设置建议。</p><label class="sound-option"><input id="sound" type="checkbox" checked>轻量命中音效</label></details>
+   <button id="prepare-start" class="primary full">进入靶场</button>
+   <p class="capture-help">进入后按空格开始。</p>
+   <div id="prepare-error" class="notice" role="alert" hidden></div>
+  </section>
+ </div>
+ <details class="prepare-timeline">
+  <summary>查看测试流程</summary>
+  <div class="prepare-flow" id="prepare-flow"></div>
+  <p class="input-help" id="prepare-explanation">3分钟是有效测试时长；暂停后重测区段的时间另计。</p>
+ </details>
+</main>
 <main id="history" class="page" hidden><div class="section-intro"><div class="eyebrow">YOUR SESSIONS</div><h1>每一次，都有据可查。</h1><p>记录保存在当前浏览器。清理浏览器数据会删除记录，建议导出需要保留的报告。</p></div><div id="history-list"></div></main>
 <main id="report" class="page" hidden></main>
 <footer><a class="brand" href="#home"><span class="brand-mark">⌖</span><b>准点</b></a><span>独立制作，非 Riot 官方产品 · 不读取游戏进程</span><button class="text-link" id="footer-method">方法与边界 ↗</button></footer>
 <dialog id="info-dialog"><button class="close" aria-label="关闭">×</button><div id="info-content"></div></dialog>
-<dialog id="cal-dialog"><button class="close" aria-label="关闭">×</button><div class="eyebrow">OPTIONAL / DISTANCE CHECK</div><h2>先认识鼠标的移动距离</h2><p>在鼠标垫上标记水平的 <b>10厘米</b>。鼠标放在起点，点击开始后单向移至终点，再单击左键。共做3次，不要抬鼠或来回移动。</p><p class="small-note">测量网页位移与实际距离的关系，不会擅自修正游戏数值，也不能单凭它证明网页与游戏完全一致。</p><div id="cal-readout" class="cal-readout">10 <small>cm / 每次</small></div><div id="cal-trials"></div><p id="cal-message" role="status"></p><button id="cal-start" class="primary full">开始第1次测量 →</button><button id="cal-clear" class="text-link">清除校准</button></dialog>
+<dialog id="cal-dialog" aria-labelledby="cal-title"><button class="close" aria-label="关闭">×</button><h2 id="cal-title">鼠标距离校准</h2><p>建议先测量，帮助核对网页位移与实际距离。也可以直接进入靶场。</p><p>在鼠标垫上标记水平的 <b>10厘米</b>。鼠标放在起点，点击开始后单向移至终点，再单击左键。共做3次，不要抬鼠或来回移动。</p><p class="small-note">测量网页位移与实际距离的关系，不会擅自修正游戏数值，也不能单凭它证明网页与游戏完全一致。</p><div id="cal-readout" class="cal-readout">10 <small>cm / 每次</small></div><div id="cal-trials"></div><p id="cal-message" role="status"></p><button id="cal-start" class="primary full">开始第1次测量 →</button><button id="cal-clear" class="text-link">清除校准</button></dialog>
 <section id="arena" hidden aria-label="瞄准测试"><canvas id="game" tabindex="0"></canvas><div class="arena-hud"><div class="hud-brand">⌖ <b>准点</b><small id="hud-type">快速测定</small></div><div id="hud-stage">准备</div><div class="hud-right"><span>剩余 <b id="hud-total">03:00</b></span><button id="pause-btn">暂停 Esc</button></div></div><div class="arena-progress"><i id="arena-progress-fill"></i></div><div id="stage-toast" class="stage-toast"><b id="stage-toast-title"></b><span id="stage-toast-desc"></span></div><div class="arena-bottom"><span id="hud-stats">有效射击 0</span><div><b id="hud-instruction">每个目标只点一次，尽量又快又准</b><small>左键 射击 · Esc 暂停 · R 重置视角</small></div><span id="hud-phase">准备 → 分析 → 验证 → 报告</span></div><div id="arena-overlay" role="dialog" aria-labelledby="overlay-title" aria-describedby="overlay-desc"><div class="overlay-card"><div class="eyebrow" id="overlay-kicker">GET READY</div><h2 id="overlay-title">准备好就开始</h2><p id="overlay-desc"></p><button id="overlay-action" class="primary">开始热身 →</button><button id="overlay-exit" class="text-link">保存进度，返回首页</button></div></div><div id="shot-feedback" class="shot-feedback"></div></section><div id="toast" role="status"></div>
-<script src="./crosshair.js?v=1"></script><script src="./engine.js?v=2.2.0-crosshair"></script><script src="./protocol.js?v=2.2.0"></script><script src="./scene.js?v=2.2.0-crosshair"></script><script src="./app.js?v=2.2.0-crosshair"></script></body></html>
+<script src="./crosshair.js?v=1"></script><script src="./engine.js?v=2.2.0-crosshair"></script><script src="./protocol.js?v=2.2.0"></script><script src="./scene.js?v=2.2.0-crosshair"></script><script src="./app.js?v=2.2.0-prepare"></script></body></html>

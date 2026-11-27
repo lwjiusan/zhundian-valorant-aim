@@ -17,7 +17,6 @@ function refresh(){
  $('prepare-flow').innerHTML=settings.duration==='quick'?'<strong>挑战预览 · 3分钟</strong><span><b>20s</b>独立练习</span><span>→</span><span><b>100s</b>瞄准与跟随分析</span><span>→</span><span><b>60s</b>短验证</span>':'<strong>挑战预览 · 20分钟</strong><span>热身2分</span><span>→ 粗筛4分</span><span>→ 休息1分</span><span>→ 细测8分</span><span>→ 休息1分</span><span>→ 验证4分</span>';
  const calibrated=settings.cal?.dpi===settings.dpi;
  $('cal-status').textContent=calibrated?'已校准 · '+settings.cal.countsPerCm.toFixed(1)+' 单位/cm':'未测量';
- $('cal-recommend').hidden=calibrated;
  $('history-count').textContent=history.length+legacy.length;
  const saved=read(SESSION,null);$('resume-banner').hidden=!saved;$('resume-desc').textContent=saved?`${saved.config.duration==='quick'?'快速测定':'深入验证'} · ${saved.config.dpi} DPI · 已完成 ${saved.index} 个区段，未完成区段会重测。`:'';
 }

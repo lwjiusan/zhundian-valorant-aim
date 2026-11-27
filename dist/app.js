@@ -1,5 +1,5 @@
 (function(){'use strict';
-const $=id=>document.getElementById(id),P=window.Protocol,A=window.Aim,KEY='zhundian-v2',SESSION=KEY+'-session';
+const $=id=>document.getElementById(id),P=window.Protocol,A=window.Aim,C=window.Crosshair,KEY='zhundian-v2',SESSION=KEY+'-session',CROSSHAIR=KEY+'-crosshair';
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f;}catch{return f;}};
 let toastTimer,settings={dpi:800,duration:'quick',mode:'fps',sound:true,cal:null,...read(KEY+'-settings',{})},history=read(KEY+'-history',[]),legacy=read('zhundian-v1-history',[]),view='home',active=null,run=null,range=null,preview=window.makeRange('preview','fps',true),purpose=null,raw=false,pendingResume=false,capturePending=false,lastFrame=performance.now(),previewFrame=0,frameDeltas=[],hudAt=0,feedbackUntil=0,stageUntil=0,audio=null,calTrials=[],calCapture=null,calGuard=0;
 if(!Array.isArray(history))history=[];if(!Array.isArray(legacy))legacy=[];
@@ -19,7 +19,43 @@ function refresh(){
  const saved=read(SESSION,null);$('resume-banner').hidden=!saved;$('resume-desc').textContent=saved?`${saved.config.duration==='quick'?'快速测定':'深入验证'} · ${saved.config.dpi} DPI · 已完成 ${saved.index} 个区段，未完成区段会重测。`:'';
 }
 function config(){const n=Number($('dpi').value);if(!Number.isInteger(n)||n<100||n>32000)throw Error('请填写100–32000之间的整数DPI，并与鼠标软件保持一致。');if(n!==settings.dpi)settings.cal=null;settings.dpi=n;settings.sound=$('sound').checked;persist();return JSON.parse(JSON.stringify(settings));}
-function prepare(duration,resume=false){settings.duration=duration||settings.duration;pendingResume=resume;persist();refresh();$('prepare-error').hidden=true;show('prepare');}
+let savedCrosshair=C.parse(read(CROSSHAIR,null));
+function showCrosshair(profile,message){
+ const input=$('crosshair-code');
+ input.value=profile?.code??'';
+ input.disabled=pendingResume;
+ input.removeAttribute('aria-invalid');
+ $('crosshair-import').disabled=pendingResume;
+ $('crosshair-reset').hidden=pendingResume||!profile;
+ $('crosshair-status').textContent=message;
+ C.paint($('crosshair-preview'),profile??C.defaultPreview,112,48);
+}
+$('crosshair-form').onsubmit=event=>{
+ event.preventDefault();
+ if(pendingResume)return;
+ const input=$('crosshair-code'),profile=C.parse(input.value);
+ if(!profile){
+  input.setAttribute('aria-invalid','true');
+  $('crosshair-status').textContent='准星代码无效，请粘贴从游戏复制的完整代码。';
+  return;
+ }
+ savedCrosshair=profile;
+ const saved=write(CROSSHAIR,profile.code);
+ showCrosshair(profile,saved?'已保存 · 仅用于第一人称靶场。':'已导入 · 当前浏览器未能保存。');
+};
+$('crosshair-reset').onclick=()=>{
+ if(pendingResume)return;
+ savedCrosshair=null;
+ const saved=write(CROSSHAIR,null);
+ showCrosshair(null,saved?'已恢复默认准星。':'已恢复默认 · 当前浏览器未能保存。');
+ $('crosshair-code').focus();
+};
+function prepare(duration,resume=false){
+ settings.duration=duration||settings.duration;pendingResume=resume;persist();refresh();$('prepare-error').hidden=true;
+ const profile=resume?C.parse(read(SESSION,null)?.config.crosshairCode):savedCrosshair;
+ showCrosshair(profile,resume?'继续挑战时沿用原准星。':'仅用于第一人称靶场。');
+ show('prepare');
+}
 for(const b of document.querySelectorAll('[data-start]'))b.onclick=()=>prepare(b.dataset.start);
 for(const b of document.querySelectorAll('[data-go]'))b.onclick=()=>show(b.dataset.go);
 for(const b of document.querySelectorAll('.brand'))b.onclick=e=>{e.preventDefault();show('home');};
@@ -47,7 +83,7 @@ async function capture(which='game'){
 }
 function sound(){if(!settings.sound)return;try{audio??=new(window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();const osc=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime;osc.type='sine';osc.frequency.setValueAtTime(780,t);osc.frequency.exponentialRampToValueAtTime(1100,t+.025);gain.gain.setValueAtTime(.035,t);gain.gain.exponentialRampToValueAtTime(.0001,t+.05);osc.connect(gain);gain.connect(audio.destination);osc.start(t);osc.stop(t+.06);}catch{}}
 $('prepare-start').onclick=event=>{
- try{const mouseClick=event.isTrusted&&event.pointerType==='mouse';if(!mouseClick&&!matchMedia('(any-pointer: fine)').matches)throw Error('挑战需要实体鼠标。请在电脑上打开，触屏只能浏览页面。');const cfg=config();active=pendingResume?read(SESSION,null):P.create(cfg,crypto.getRandomValues(new Uint32Array(1))[0],crypto.randomUUID(),new Date().toISOString());if(!active)throw Error('未找到可继续的测试，请重新开始。');if(pendingResume&&(cfg.dpi!==active.config.dpi||cfg.mode!==active.config.mode))throw Error('继续测试需要与原来相同的DPI和测试模式；更换设置请开始新测试。');$('prepare-error').hidden=true;$('arena').hidden=false;range?.destroy?.();range=window.makeRange('game',active.config.mode);range.resize();range.reset();$('hud-type').textContent=active.config.duration==='quick'?'快速测定':'深入验证';saveSession();overlay('准备好，就开打。','按空格后才出球、计时和判定。先完成独立练习，正式采样另按空格启动。左键每球一次，跟随橙球不用点击。',active.index?'按空格继续挑战':'按空格开始练习',()=>acquireAndBegin());}
+ try{const mouseClick=event.isTrusted&&event.pointerType==='mouse';if(!mouseClick&&!matchMedia('(any-pointer: fine)').matches)throw Error('挑战需要实体鼠标。请在电脑上打开，触屏只能浏览页面。');const cfg=config();active=pendingResume?read(SESSION,null):P.create({...cfg,crosshairCode:savedCrosshair?.code},crypto.getRandomValues(new Uint32Array(1))[0],crypto.randomUUID(),new Date().toISOString());if(!active)throw Error('未找到可继续的测试，请重新开始。');if(pendingResume&&(cfg.dpi!==active.config.dpi||cfg.mode!==active.config.mode))throw Error('继续测试需要与原来相同的DPI和测试模式；更换设置请开始新测试。');$('prepare-error').hidden=true;$('arena').hidden=false;range?.destroy?.();range=window.makeRange('game',active.config.mode,false,C.parse(active.config.crosshairCode));range.resize();range.reset();$('hud-type').textContent=active.config.duration==='quick'?'快速测定':'深入验证';saveSession();overlay('准备好，就开打。','按空格后才出球、计时和判定。先完成独立练习，正式采样另按空格启动。左键每球一次，跟随橙球不用点击。',active.index?'按空格继续挑战':'按空格开始练习',()=>acquireAndBegin());}
  catch(e){$('prepare-error').textContent=e.message;$('prepare-error').hidden=false;}
 };
 const phaseNames={warm:'独立练习 · 不计成绩',sample:'正式瞄准采样',observe:'橙球跟随',coarse:'候选粗筛',fine:'细致比较',verify:'候选验证',validate:'独立验证'};

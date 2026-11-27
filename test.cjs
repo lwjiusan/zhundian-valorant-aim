@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto');
-const A=require('./dist/engine.js'),P=require('./dist/protocol.js');
+const A=require('./dist/engine.js'),P=require('./dist/protocol.js'),C=require('./dist/crosshair.js');
 assert.ok(Math.abs(P.cm360(800,.42)-38.87755)<.001);
 assert.equal(P.cm360(800,.42),P.cm360(1600,.21));
 for(const g of [.92,1,1.12]){const trace=[];for(let t=0;t<=500;t+=5){let u=Math.max(0,Math.min(1,(t-120)/160));let p=20*g*(3*u*u-2*u*u*u);if(t>340){u=Math.min(1,(t-340)/130);p+=20*(1-g)*(3*u*u-2*u*u*u);}trace.push({t,p});}const first=P.firstMovement(trace,20);assert.ok(first&&Math.abs(first.ratio-g)<.025);}
@@ -35,19 +35,30 @@ for(const reliable of [true,false]){const s=P.create({dpi:800,duration:'quick',m
 for(let i=0;i<200;i++){const origin=.4*Math.sin(i),pitch=.16*Math.cos(i),dx=.4*Math.cos(i*.3),dy=.08*Math.sin(i*.3),t=P.targetAngles(origin,pitch,dx,dy);assert.ok(Math.abs(t.yaw)<=.5&&Math.abs(t.pitch)<=.22);assert.ok(Math.abs(Math.abs(t.deltaYaw)-Math.abs(dx))<1e-9);}
 // Ray hit-testing at the visible sphere center must work at all normal yaw/pitch angles.
 for(const [x,y,z]of [[0,1.65,20],[8,3,20],[-8,0,20],[.2,1.9,20]]){const r=Object.create(A.Range.prototype),dy=y-1.65,len=Math.hypot(x,dy,z);r.mode='fps';r.yaw=Math.atan2(x,z);r.pitch=-Math.atan2(dy,Math.hypot(x,z));assert.ok(r.aimError({x,y,z,r:.2})<.0001);r.yaw+=Math.asin(.2/len)*1.08;assert.ok(r.aimError({x,y,z,r:.2})>1);}
+const customCrosshair='0;s;1;P;c;8;u;33CCDDFF;b;1;t;2;o;0.5;d;1;z;3;a;0.7;0l;4;0g;1;0v;2;0a;0.8;1b;0;A;c;7;S;c;1';
+const decoded=C.parse('  '+customCrosshair+'  ');
+assert.equal(decoded.color,'#33CCDD');
+assert.equal(decoded.dot,3);
+assert.equal(decoded.dotOpacity,.7);
+assert.equal(decoded.outline,2);
+assert.deepEqual(decoded.lines[0],{show:true,horizontal:4,vertical:2,offset:3,thickness:2,opacity:.8});
+assert.equal(decoded.lines[1].show,false);
+assert.equal(C.parse('0').lines[1].offset,10);
+assert.equal(C.parse('0;P;h;0;0b;0;1b;0').outline,0);
+for(const bad of ['','junk','1;P','0;P;c','0;P;c;10','0;P;0l;1.5','0;P;0a;2','0;P;u;xyz','0;P;0b;2','0;P;P'])assert.equal(C.parse(bad),null,bad);
 function harness({duration='quick',mode='fps',raw=true,miss=false,storage={}}={}){
  let time=0,raf,doc,paused=false,latestRange;const elements=new Map(),events=new Map(),windowEvents=new Map();
  const initial={dpi:800,duration,mode,cal:null,sound:false};
  const data={...storage};if(!data['zhundian-v2-settings'])data['zhundian-v2-settings']=JSON.stringify(initial);
- class El{set value(v){this._value=String(v);}get value(){return this._value;}constructor(id){this.id=id;this.hidden=['arena','report','prepare','history','prepare-error'].includes(id);this.checked=true;this.value='';this.dataset={};this.style={};this.innerHTML='';this.textContent='';this.classList={add(){},remove(){},toggle(){}};this.listeners={};}setAttribute(){}addEventListener(k,f){(this.listeners[k]??=[]).push(f);}close(){this.open=false;(this.listeners.close||[]).forEach(f=>f());}showModal(){this.open=true;}focus(){}insertAdjacentHTML(){}click(){return this.onclick?.();}getBoundingClientRect(){return{width:1280,height:720,left:0,top:0,right:1280,bottom:720};}async requestPointerLock(options){if(options?.unadjustedMovement&&!raw){const e=Error('not supported');e.name='NotSupportedError';throw e;}doc.pointerLockElement=this;}}
+ class El{set value(v){this._value=String(v);}get value(){return this._value;}constructor(id){this.id=id;this.hidden=['arena','report','prepare','history','prepare-error'].includes(id);this.checked=true;this.value='';this.dataset={};this.style={};this.innerHTML='';this.textContent='';this.classList={add(){},remove(){},toggle(){}};this.listeners={};}setAttribute(){}removeAttribute(){}addEventListener(k,f){(this.listeners[k]??=[]).push(f);}close(){this.open=false;(this.listeners.close||[]).forEach(f=>f());}showModal(){this.open=true;}focus(){}insertAdjacentHTML(){}click(){return this.onclick?.();}getBoundingClientRect(){return{width:1280,height:720,left:0,top:0,right:1280,bottom:720};}async requestPointerLock(options){if(options?.unadjustedMovement&&!raw){const e=Error('not supported');e.name='NotSupportedError';throw e;}doc.pointerLockElement=this;}}
  const $=id=>{if(!elements.has(id))elements.set(id,new El(id));return elements.get(id);};
  const startButtons=['quick','deep'].map(start=>{const e=new El(start);e.dataset.start=start;return e;});
  const modeButtons=['fps','flat'].map(mode=>{const e=new El(mode);e.dataset.mode=mode;return e;}),durationButtons=['quick','deep'].map(duration=>{const e=new El(duration);e.dataset.duration=duration;return e;});
  doc={hidden:false,pointerLockElement:null,getElementById:$,querySelectorAll:s=>s==='[data-mode]'?modeButtons:s==='[data-duration]'?durationButtons:s==='[data-start]'?startButtons:[],addEventListener(k,f){(events.get(k)||events.set(k,[]).get(k)).push(f);},exitPointerLock(){doc.pointerLockElement=null;(events.get('pointerlockchange')||[]).forEach(f=>f());},createElement:()=>new El('anchor')};
  class TestRange{constructor(){this.mode='fps';this.sens=.42;this.targets=[];this.flashes=[];this.width=1280;this.height=720;this.f=500;this.yaw=0;this.pitch=0;this.cursor={x:640,y:360};}resize(){}reset(){this.targets=[];this.flashes=[];this.yaw=0;this.pitch=0;this.cursor={x:640,y:360};}move(){}draw(){}aimError(){return miss?2:0;}}
- const window={Protocol:P,makeRange:()=>(latestRange=new TestRange()),Aim:{...A,Range:TestRange},scrollTo(){},addEventListener(k,f){(windowEvents.get(k)||windowEvents.set(k,[]).get(k)).push(f);}};
+ const window={Protocol:P,Crosshair:{...C,paint:(canvas,profile)=>{canvas.profile=profile;}},makeRange:(_id,mode,_preview,crosshair)=>{latestRange=new TestRange();latestRange.mode=mode;latestRange.crosshair=mode==='fps'?crosshair:null;return latestRange;},Aim:{...A,Range:TestRange},scrollTo(){},addEventListener(k,f){(windowEvents.get(k)||windowEvents.set(k,[]).get(k)).push(f);}};
  const context=vm.createContext({window,document:doc,localStorage:{getItem:k=>data[k]??null,setItem:(k,v)=>{data[k]=v;},removeItem:k=>delete data[k]},performance:{now:()=>time},requestAnimationFrame:f=>{raf=f;},matchMedia:query=>({matches:query==='(any-pointer: fine)'}),setTimeout:()=>1,clearTimeout(){},navigator:{clipboard:{writeText:async()=>{}}},crypto:crypto.webcrypto,console,Blob,URL});
- vm.runInContext(fs.readFileSync('./dist/app.js','utf8').replace('refresh();requestAnimationFrame(animation);','window.testReport=report;refresh();requestAnimationFrame(animation);'),context);
+ vm.runInContext(fs.readFileSync('./dist/app.js','utf8').replace(/\}\)\(\);\s*$/, 'window.testReport=report;})();'),context);
  async function ready(){startButtons.find(b=>b.dataset.start===duration).onclick();await $('prepare-start').onclick({isTrusted:true,pointerType:''});}
  async function space(repeat=false){let prevented=false;for(const f of events.get('keydown')||[])await f({key:' ',code:'Space',repeat,preventDefault(){prevented=true;}});for(let i=0;i<8;i++)await Promise.resolve();return prevented;}
  async function start(){await ready();await space();}
@@ -58,6 +69,31 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,storage={}}={}
 }
 
 (async()=>{
+ const imported=harness();
+ const submit=()=>imported.$('crosshair-form').onsubmit({preventDefault(){}});
+ imported.$('crosshair-code').value=customCrosshair;submit();
+ assert.equal(imported.$('crosshair-preview').profile.code,customCrosshair);
+ imported.$('crosshair-code').value='junk';submit();
+ assert.match(imported.$('crosshair-status').textContent,/代码无效/);
+ assert.equal(imported.$('crosshair-preview').profile.code,customCrosshair);
+ await imported.start();
+ assert.equal(imported.range.crosshair.code,customCrosshair);
+ assert.equal(JSON.parse(imported.data['zhundian-v2-session']).config.crosshairCode,customCrosshair);
+ const alternate='0;P;c;7';
+ const resumed=harness({storage:{...imported.data,'zhundian-v2-crosshair':JSON.stringify(alternate)}});
+ resumed.$('resume-btn').onclick();
+ assert.equal(resumed.$('crosshair-code').disabled,true);
+ assert.equal(resumed.$('crosshair-preview').profile.code,customCrosshair);
+ resumed.$('prepare-start').onclick({isTrusted:true,pointerType:'mouse'});
+ assert.equal(resumed.range.crosshair.code,customCrosshair);
+ assert.equal(JSON.parse(resumed.data['zhundian-v2-crosshair']),alternate);
+ const remembered=harness({storage:{'zhundian-v2-crosshair':imported.data['zhundian-v2-crosshair']}});
+ await remembered.ready();
+ assert.equal(remembered.$('crosshair-code').value,customCrosshair);
+ remembered.$('crosshair-reset').onclick();
+ assert.equal(remembered.$('crosshair-preview').profile,C.defaultPreview);
+ assert.equal(JSON.parse(remembered.data['zhundian-v2-crosshair']),null);
+ console.log('PASS: static crosshair decoding, invalid-code handling, persistence, session lock and reset.');
  const manual=harness();await manual.ready();const initialClock=manual.$('hud-total').textContent;for(let i=0;i<180;i++)manual.tick();assert.equal(manual.range.targets.length,0);assert.equal(manual.$('hud-total').textContent,initialClock);assert.equal(manual.$('shot-feedback').textContent,'');await manual.space(true);assert.equal(manual.range.targets.length,0,'held Space must not launch');assert.equal(await manual.space(),true);assert.equal(manual.range.targets.length,1,'first target appears on Space, not after a delay');
  for(let i=0;i<1300&&manual.$('arena-overlay').hidden;i++)manual.tick();assert.equal(manual.$('arena-overlay').hidden,false);assert.match(manual.$('overlay-title').textContent,/正式/);assert.equal(manual.range.targets.length,0);const waitingClock=manual.$('hud-total').textContent;for(let i=0;i<300;i++)manual.tick();assert.equal(manual.$('hud-total').textContent,waitingClock,'ready time cannot consume a test');assert.equal(manual.range.targets.length,0);await manual.space();assert.equal(manual.range.targets.length,1);(manual.events.get('mousedown')||[]).forEach(f=>f({button:0}));assert.equal(manual.$('shot-feedback').textContent,'命中','the very first formal shot must work');assert.match(manual.$('hud-stage').textContent,/瞄准/);
  const legacy='[{"id":"legacy","finished":"2026-11-16","config":{"dpi":800,"mode":"fps"},"rounds":[]}]';

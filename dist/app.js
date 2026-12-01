@@ -8,6 +8,35 @@ function toast(text){$('toast').textContent=text;$('toast').classList.add('show'
 function write(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch{toast('浏览器未允许保存，当前挑战仍可继续。');return false;}}
 function persist(){write(KEY+'-settings',settings);}
 function show(name){view=name;['home','prepare','history','report'].forEach(v=>$(v).hidden=v!==name);document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('active',b.dataset.go===name||(name==='prepare'&&b.dataset.go==='home')));window.scrollTo(0,0);if(name==='home')preview.resize();if(name==='history')renderHistory();}
+function calibrationMessage(cal){
+ switch(P.calibrationIssue(cal)){
+  case 'raw':return '浏览器未确认原始鼠标输入。请用电脑 Chrome 或 Edge 重新测量。';
+  case 'spread':return '三次测量波动超过 10%。请沿水平线单向移动 10 厘米，重新测量三次。';
+  case 'dpi':{
+   const difference=(Math.abs(cal.ratio-1)*100).toFixed(1);
+   return '实测 '+cal.countsPerCm.toFixed(1)+' 单位/cm，与 '+cal.dpi+' DPI 的预期相差约 '+difference+'%。请核对鼠标 DPI，再重新测量。';
+  }
+  default:return '';
+ }
+}
+function renderCalibrationStatus(saved){
+ const cal=settings.cal?.dpi===settings.dpi?settings.cal:null;
+ const message=calibrationMessage(cal),status=$('cal-status');
+ const label=message?'校准异常':'校准通过';
+ status.textContent=cal?label+' · '+cal.countsPerCm.toFixed(1)+' 单位/cm':'未测量';
+ status.classList.toggle('danger',!!message);
+ $('cal-recommend').hidden=!!cal;
+
+ const resumedConfig=pendingResume?saved?.config:null;
+ const savedIssue=resumedConfig?.mode==='fps'&&P.calibrationIssue(resumedConfig.cal);
+ const needsCalibration=!pendingResume&&settings.mode==='fps'&&!!message;
+ const notice=$('cal-warning');
+ notice.textContent=savedIssue?'这场挑战开测时的校准异常。继续可查看成绩，但本场不会给出灵敏度建议。要获得建议，请返回首页重新开始。'
+  :needsCalibration?message+' 也可以清除记录，按填写的 DPI 开始测试。':message;
+ notice.hidden=!notice.textContent;
+ $('prepare-start').textContent=needsCalibration?'处理校准后进入':savedIssue?'继续挑战（仅查看成绩）':'进入靶场';
+ $('capture-help').hidden=needsCalibration;
+}
 function refresh(){
  $('dpi').value=settings.dpi;$('sound').checked=settings.sound;
  document.querySelectorAll('[data-dpi]').forEach(b=>{b.classList.toggle('selected',Number(b.dataset.dpi)===settings.dpi);b.setAttribute('aria-pressed',Number(b.dataset.dpi)===settings.dpi);});
@@ -15,10 +44,10 @@ function refresh(){
  $('mode-help').textContent=settings.mode==='fps'?'第一人称用于生成可映射到游戏的设置建议。':'平面模式只供体验和观察控制表现，不换算为游戏灵敏度。';
  $('selected-title').textContent=settings.duration==='quick'?'快速测定':'深入验证';$('selected-time').textContent=settings.duration==='quick'?'约3分钟':'约20分钟';$('prepare-explanation').textContent=settings.duration==='quick'?'约3分钟操作时长；每段按空格开始，等待及暂停重测时间另计。':'约20分钟包含两次休息；每段按空格开始，等待及重测时间另计。';
  $('prepare-flow').innerHTML=settings.duration==='quick'?'<strong>挑战预览 · 3分钟</strong><span><b>20s</b>独立练习</span><span>→</span><span><b>100s</b>瞄准与跟随分析</span><span>→</span><span><b>60s</b>短验证</span>':'<strong>挑战预览 · 20分钟</strong><span>热身2分</span><span>→ 粗筛4分</span><span>→ 休息1分</span><span>→ 细测8分</span><span>→ 休息1分</span><span>→ 验证4分</span>';
- const calibrated=settings.cal?.dpi===settings.dpi;
- $('cal-status').textContent=calibrated?'已校准 · '+settings.cal.countsPerCm.toFixed(1)+' 单位/cm':'未测量';
  $('history-count').textContent=history.length+legacy.length;
- const saved=read(SESSION,null);$('resume-banner').hidden=!saved;$('resume-desc').textContent=saved?`${saved.config.duration==='quick'?'快速测定':'深入验证'} · ${saved.config.dpi} DPI · 已完成 ${saved.index} 个区段，未完成区段会重测。`:'';
+ const saved=read(SESSION,null);
+ renderCalibrationStatus(saved);
+ $('resume-banner').hidden=!saved;$('resume-desc').textContent=saved?`${saved.config.duration==='quick'?'快速测定':'深入验证'} · ${saved.config.dpi} DPI · 已完成 ${saved.index} 个区段，未完成区段会重测。`:'';
 }
 function config(){const n=Number($('dpi').value);if(!Number.isInteger(n)||n<100||n>32000)throw Error('请填写100–32000之间的整数DPI，并与鼠标软件保持一致。');if(n!==settings.dpi)settings.cal=null;settings.dpi=n;settings.sound=$('sound').checked;persist();return JSON.parse(JSON.stringify(settings));}
 let savedCrosshair=C.parse(read(CROSSHAIR,null));
@@ -85,7 +114,29 @@ async function capture(which='game'){
 }
 function sound(){if(!settings.sound)return;try{audio??=new(window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();const osc=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime;osc.type='sine';osc.frequency.setValueAtTime(780,t);osc.frequency.exponentialRampToValueAtTime(1100,t+.025);gain.gain.setValueAtTime(.035,t);gain.gain.exponentialRampToValueAtTime(.0001,t+.05);osc.connect(gain);gain.connect(audio.destination);osc.start(t);osc.stop(t+.06);}catch{}}
 $('prepare-start').onclick=event=>{
- try{const mouseClick=event.isTrusted&&event.pointerType==='mouse';if(!mouseClick&&!matchMedia('(any-pointer: fine)').matches)throw Error('挑战需要实体鼠标。请在电脑上打开，触屏只能浏览页面。');const cfg=config();active=pendingResume?read(SESSION,null):P.create({...cfg,crosshairCode:savedCrosshair?.code},crypto.getRandomValues(new Uint32Array(1))[0],crypto.randomUUID(),new Date().toISOString());if(!active)throw Error('未找到可继续的测试，请重新开始。');if(pendingResume&&(cfg.dpi!==active.config.dpi||cfg.mode!==active.config.mode))throw Error('继续测试需要与原来相同的DPI和测试模式；更换设置请开始新测试。');$('prepare-error').hidden=true;$('arena').hidden=false;range?.destroy?.();range=window.makeRange('game',active.config.mode,false,C.parse(active.config.crosshairCode));range.resize();range.reset();$('hud-type').textContent=active.config.duration==='quick'?'快速测定':'深入验证';saveSession();overlay('准备好，就开打。','按空格后才出球、计时和判定。先完成独立练习，正式采样另按空格启动。左键每球一次，跟随橙球不用点击。',active.index?'按空格继续挑战':'按空格开始练习',()=>acquireAndBegin());}
+ try{
+  const mouseClick=event.isTrusted&&event.pointerType==='mouse';
+  if(!mouseClick&&!matchMedia('(any-pointer: fine)').matches)throw Error('挑战需要实体鼠标。请在电脑上打开，触屏只能浏览页面。');
+  const cfg=config();
+  $('prepare-error').hidden=true;
+  if(!pendingResume&&cfg.mode==='fps'&&P.calibrationIssue(cfg.cal)){
+   refresh();
+   openCalibration();
+   return;
+  }
+  const session=pendingResume?read(SESSION,null):P.create({...cfg,crosshairCode:savedCrosshair?.code},crypto.getRandomValues(new Uint32Array(1))[0],crypto.randomUUID(),new Date().toISOString());
+  if(!session)throw Error('未找到可继续的测试，请重新开始。');
+  if(pendingResume&&(cfg.dpi!==session.config.dpi||cfg.mode!==session.config.mode))throw Error('继续测试需要与原来相同的DPI和测试模式；更换设置请开始新测试。');
+  active=session;
+  $('arena').hidden=false;
+  range?.destroy?.();
+  range=window.makeRange('game',active.config.mode,false,C.parse(active.config.crosshairCode));
+  range.resize();
+  range.reset();
+  $('hud-type').textContent=active.config.duration==='quick'?'快速测定':'深入验证';
+  saveSession();
+  overlay('准备好，就开打。','按空格后才出球、计时和判定。先完成独立练习，正式采样另按空格启动。左键每球一次，跟随橙球不用点击。',active.index?'按空格继续挑战':'按空格开始练习',()=>acquireAndBegin());
+ }
  catch(e){$('prepare-error').textContent=e.message;$('prepare-error').hidden=false;}
 };
 const phaseNames={warm:'独立练习 · 不计成绩',sample:'正式瞄准采样',observe:'橙球跟随',coarse:'候选粗筛',fine:'细致比较',verify:'候选验证',validate:'独立验证'};
@@ -150,7 +201,7 @@ function report(session){
  const a=P.analysis(session),c=session.config,deep=c.duration==='deep',flat=c.mode==='flat',near=[...a.near].sort((x,y)=>x-y),can=a.eligible,point=can,reference=a.reference;let title,value,reason;
  if(flat){title='这次，先看清平面控制。';value='平面体验结果';reason='平面光标与游戏视角不是同一种操作模型，因此不把这些倍率换算成无畏契约灵敏度。';}
  else if(!a.raw){title='输入条件还需要确认。';value='暂不生成设置建议';reason='浏览器没有确认未加速原始输入。为了避免错误换算，这次只展示操作数据。请用电脑Chrome或Edge复测。';}
- else if(a.calBad){title='先核对鼠标移动距离。';value='请重新校准';reason='距离测量不一致、偏差较大或未确认原始输入。请核对DPI，清除旧校准后重新测量。';}
+ else if(a.calBad){title='先核对鼠标移动距离。';value='请重新校准';reason=calibrationMessage(c.cal);}
  else if(a.lag){title='这次画面不够稳定。';value='建议关闭高负载后复测';reason='较多计分帧的间隔超过40ms，可能影响操作。中断区段已重测，但持续卡顿仍让结果不够可靠。';}
  else if(reference){title='已测设置保留，比较还未完成。';value=fmt(a.preferred);reason='这份旧报告只实际测试了同一个设置。旧版在轨迹模型不稳定后，重复使用了测试起点，未比较其他候选，这是程序问题。此数值是已测起点，不能当作个人最佳；新版已修复，请重新做3分钟比较。';}
  else if(!a.enough){title='还需要更多有效动作。';value='暂不锁定推荐值';reason=deep?'最后验证的有效命中或目标机会数不足。先熟悉任务，再重新完成挑战。':'可比较候选的有效命中或完整目标机会不足。新版会在轨迹不稳定时继续实测多个候选；本次有效操作仍不足时不会编造推荐。';}
@@ -169,10 +220,36 @@ function download(session){const blob=new Blob([JSON.stringify({session,analysis
 async function share(session,a){const text=`准点｜${session.config.duration==='quick'?'3分钟快速测定':'20分钟深入验证'}；${session.config.dpi} DPI；${a.eligible?'优先试用值 '+fmt(a.preferred):'本次未锁定唯一推荐值'}。结果仅供当前设备与任务参考。`;if(navigator.share){try{await navigator.share({title:'我的准点瞄准报告',text});return;}catch(e){if(e.name==='AbortError')return;}}await copy(text,'已复制报告摘要，可粘贴分享。');}
 function legacyReport(s){const groups=A.aggregate(s.rounds||[]);$('report').innerHTML=`<div class="report-top"><button id="legacy-back" class="text-link">← 测试记录</button><span>${when(s.finished)} · 旧版报告</span></div><div class="section-intro"><div class="eyebrow">LEGACY / 1.0</div><h1>旧版测试记录已保留。</h1><p>这是旧版固定候选比较，尚未记录新版的首次动作模型。分数不能与新版直接比较；排名略高不代表唯一最佳。</p></div>${groups.length?`<div class="table-wrap"><table><thead><tr><th>灵敏度</th><th>旧版比较分</th><th>点击命中率</th><th>成功命中用时</th><th>跟随占比</th></tr></thead><tbody>${groups.map(g=>`<tr><td>${fmt(g.sens)}</td><td>${g.score.toFixed(1)}</td><td>${Math.round(g.accuracy*100)}%</td><td>${Math.round(g.latency)} ms</td><td>${Math.round(g.tracking)}%</td></tr>`).join('')}</tbody></table></div>`:''}<div class="report-actions"><button class="primary" id="legacy-new">开始新版测试 ↗</button><button class="secondary" id="legacy-export">导出旧版记录</button></div>`;show('report');$('legacy-back').onclick=()=>show('history');$('legacy-new').onclick=()=>{settings.dpi=s.config?.dpi||800;prepare('quick');};$('legacy-export').onclick=()=>download(s);}
 function renderHistory(){const items=[...history.map(s=>({s,old:false})),...legacy.map(s=>({s,old:true}))].sort((a,b)=>new Date(b.s.finished)-new Date(a.s.finished));$('history-list').innerHTML=items.length?items.map(({s,old},i)=>{const a=old?null:P.analysis(s);return `<article class="history-row"><div><h3>${when(s.finished)} · ${old?'旧版固定候选比较':s.config.duration==='quick'?'3分钟快速测定':'20分钟深入验证'}</h3><p>${s.config.dpi} DPI · ${s.config.mode==='flat'?'平面体验':'第一人称'} · ${old?'原始记录保留':a.eligible?'有优先试用值':'未锁定唯一值'}</p></div><b>${!old&&a.eligible?fmt(a.preferred):'—'}</b><button data-report="${i}">查看报告 ↗</button><button class="remove" data-remove="${i}">删除</button></article>`;}).join(''):'<div class="empty-state"><h2>你的第一份报告，等你出手。</h2><p>完成挑战后，真实的比较数据会出现在这里。</p><button id="empty-start" class="primary">开始3分钟测试 ↗</button></div>';for(const b of document.querySelectorAll('[data-report]'))b.onclick=()=>{const x=items[Number(b.dataset.report)];x.old?legacyReport(x.s):report(x.s);};for(const b of document.querySelectorAll('[data-remove]'))b.onclick=()=>{const x=items[Number(b.dataset.remove)];confirmAction('删除这份报告？','只删除当前浏览器中的这条记录，无法撤销。',()=>{if(x.old){legacy=legacy.filter(s=>s.id!==x.s.id);write('zhundian-v1-history',legacy);}else{history=history.filter(s=>s.id!==x.s.id);write(KEY+'-history',history);}refresh();renderHistory();});};if($('empty-start'))$('empty-start').onclick=()=>prepare('quick');}
-$('cal-open').onclick=()=>{try{config();}catch(e){toast(e.message);return;}calTrials=[];renderCal();$('cal-dialog').showModal();};
-function renderCal(){const n=calTrials.length;$('cal-readout').innerHTML=n<3?'10 <small>cm / 每次</small>':P.mean(calTrials.map(t=>t.x/10)).toFixed(1)+' <small>网页单位 / cm</small>';$('cal-trials').innerHTML=calTrials.map((t,i)=>`<div class="cal-row">第${i+1}次：${Math.round(t.x)} 位移单位 / 10cm</div>`).join('');$('cal-start').textContent=n<3?`开始第${n+1}次测量 →`:'重新测量 →';if(!n)$('cal-message').textContent='沿水平线单向移动完整10厘米，完成后单击左键。';}
-$('cal-start').onclick=async()=>{if(calCapture||performance.now()<calGuard)return;if(calTrials.length>=3)calTrials=[];try{await capture('cal');calCapture={x:0,y:0,total:0,start:performance.now(),raw};calGuard=performance.now()+350;$('cal-message').textContent='沿标记移动到10厘米终点，再单击左键。Esc取消。';}catch(e){$('cal-message').textContent=e.message;}};
-function endCal(){const t=calCapture;calCapture=null;calGuard=performance.now()+500;release();const x=Math.abs(t.x);if(x<100||Math.abs(t.y)>x*.2||t.total>x*1.5||performance.now()-t.start<500){$('cal-message').textContent='这段移动不够有效，请水平、单向移动完整10厘米后再试。';return;}calTrials.push({...t,x});renderCal();if(calTrials.length===3){const vals=calTrials.map(t=>t.x/10),mean=P.mean(vals),cv=Math.sqrt(P.mean(vals.map(x=>(x-mean)**2)))/mean,ratio=mean/(settings.dpi/2.54);settings.cal={dpi:settings.dpi,countsPerCm:mean,cv,ratio,raw:calTrials.every(t=>t.raw),date:new Date().toISOString()};persist();refresh();$('cal-message').textContent=!settings.cal.raw?'未确认原始输入，请换浏览器重新测量。':cv>.1?'三次测量波动较大，建议重新测量。':Math.abs(ratio-1)>.15?'与填写DPI差异较大，请先核对鼠标设置。':'距离检查已完成。它不会自动修改游戏灵敏度。';}}
+function openCalibration(){
+ calTrials=[];
+ renderCal();
+ $('cal-dialog').showModal();
+}
+$('cal-open').onclick=()=>{
+ try{config();refresh();openCalibration();}
+ catch(e){toast(e.message);}
+};
+function renderCal(){
+ const n=calTrials.length,cal=n===0||n===3?settings.cal:null;
+ const message=$('cal-message'),issue=calibrationMessage(cal);
+ $('cal-readout').innerHTML=cal?cal.countsPerCm.toFixed(1)+' <small>网页单位 / cm</small>':'10 <small>cm / 每次</small>';
+ $('cal-trials').innerHTML=calTrials.map((t,i)=>`<div class="cal-row">第${i+1}次：${Math.round(t.x)} 位移单位 / 10cm</div>`).join('');
+ $('cal-start').textContent=cal?'重新测量 →':`开始第${n+1}次测量 →`;
+ if(cal)message.textContent=issue||'距离校准通过。';
+ else if(n)message.textContent=`已记录第${n}次。将鼠标移回起点，再开始下一次测量。`;
+ else message.textContent='沿水平线单向移动完整10厘米，完成后单击左键。';
+ message.classList.toggle('danger',!!issue);
+}
+$('cal-start').onclick=async()=>{if(calCapture||performance.now()<calGuard)return;if(calTrials.length>=3)calTrials=[];try{await capture('cal');calCapture={x:0,y:0,total:0,start:performance.now(),raw};calGuard=performance.now()+350;$('cal-message').classList.remove('danger');$('cal-message').textContent='沿标记移动到10厘米终点，再单击左键。Esc取消。';}catch(e){$('cal-message').textContent=e.message;}};
+function endCal(){const t=calCapture;calCapture=null;calGuard=performance.now()+500;release();const x=Math.abs(t.x);if(x<100||Math.abs(t.y)>x*.2||t.total>x*1.5||performance.now()-t.start<500){$('cal-message').textContent='这段移动不够有效，请水平、单向移动完整10厘米后再试。';return;}calTrials.push({...t,x});
+ if(calTrials.length===3){
+  const vals=calTrials.map(t=>t.x/10),mean=P.mean(vals),cv=Math.sqrt(P.mean(vals.map(x=>(x-mean)**2)))/mean,ratio=mean/(settings.dpi/2.54);
+  settings.cal={dpi:settings.dpi,countsPerCm:mean,cv,ratio,raw:calTrials.every(t=>t.raw),date:new Date().toISOString()};
+  persist();
+  refresh();
+ }
+ renderCal();
+}
 $('cal-clear').onclick=()=>{settings.cal=null;persist();calTrials=[];refresh();renderCal();};$('cal-dialog').addEventListener('close',()=>{calCapture=null;if(purpose==='cal')release();});
 function animation(now){const dt=(now-lastFrame)/1000;lastFrame=now;if($('arena').hidden){if(view==='home'&&!document.hidden&&now-previewFrame>33){previewFrame=now;preview.yaw=Math.sin(now*.00013)*.06;preview.pitch=-.065;preview.targets=[{x:2.8,y:2.5,z:20,r:.30,kind:'flick',u:.6,v:.4}];preview.draw(now);}}else{if(run&&!run.paused&&!run.waiting){if(run.seg.phase==='rest')tickSegment(dt);else if(document.pointerLockElement&&$('arena-overlay').hidden){if(dt>.25)pause('检测到明显卡顿。');else{tickSegment(Math.max(0,dt));frameDeltas.push(dt);if(frameDeltas.length>60)frameDeltas.shift();}}}range?.draw(now);}if(feedbackUntil&&now>=feedbackUntil){$('shot-feedback').style.opacity='0';feedbackUntil=0;}if(now>stageUntil)$('stage-toast').classList.remove('show');requestAnimationFrame(animation);}
 refresh();requestAnimationFrame(animation);

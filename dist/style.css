@@ -234,6 +234,7 @@ dialog{max-width:880px}dialog h2{font-size:32px}dialog h3{font-size:22px}dialog 
  color:#a5bac4;
  font-size:clamp(13px,.88vw,22px);
 }
+#prepare #cal-warning{margin:12px 0;padding:10px 14px;text-align:left}
 #prepare .advanced{
  margin:0 0 clamp(20px,1.4vw,36px);
  padding:0;

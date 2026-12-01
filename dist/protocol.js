@@ -34,10 +34,17 @@ function advance(session){if(session.index<session.plan.length)return false;cons
  if(deep&&!phases.includes('fine')){const vals=refineValues(aggregate(session.records.filter(r=>r.phase==='coarse')));session.fineValues=vals;session.plan.push(...blocks(vals,4,40,0,'fine',session.seed+6001),{phase:'rest',duration:60,adapt:0,sens:session.start,seed:session.seed});return true;}
  if(deep&&!phases.includes('validate')){const top=aggregate(session.records.filter(r=>r.phase==='fine')).slice(0,2).map(g=>g.sens),a=top[0]??session.start,b=top[1]??a;const seq=session.seed%2?[b,a,a,b]:[a,b,b,a];session.plan.push(...seq.map((sens,i)=>({phase:'validate',duration:60,adapt:0,sens,block:i,seed:session.seed+15001+Math.floor(i/2)*101})));return true;}return false;}
 function kindAt(segment,elapsed){const q=elapsed/segment.duration;if(segment.phase==='observe')return'track';if(segment.phase==='sample'||segment.phase==='coarse'||segment.phase==='verify')return'mixed';if(segment.phase==='warm')return q<.65?'mixed':'track';if(segment.phase==='fine')return q<.375?'micro':q<.75?'flick':'track';if(segment.phase==='validate')return elapsed<23?'micro':elapsed<46?'flick':'track';return'mixed';}
+function calibrationIssue(cal){
+ if(!cal)return null;
+ if(!cal.raw)return 'raw';
+ if(cal.cv>.1)return 'spread';
+ if(Math.abs(cal.ratio-1)>.15)return 'dpi';
+ return null;
+}
 function analysis(session){
  const deep=session.config.duration==='deep',finalPhase=deep?'validate':'verify',final=aggregate(session.records.filter(r=>r.phase===finalPhase)),fine=aggregate(session.records.filter(r=>r.phase==='fine')),coarse=aggregate(session.records.filter(r=>r.phase==='coarse'));
  const usable=final.filter(g=>g.n>=2&&g.trials>=8&&g.hits>=3&&g.score>3),best=usable[0]||final[0],second=usable[1],tol=Math.max(3,best?.spread||0,second?.spread||0),near=best?usable.filter(g=>best.score-g.score<=tol).map(g=>g.sens):[];
- const measured=session.records.filter(r=>!['warm','rest'].includes(r.phase)),frames=measured.reduce((n,r)=>n+(r.frames||0),0),slow=measured.reduce((n,r)=>n+(r.slowFrames||0),0),lag=frames>0&&slow/frames>.08,cal=session.config.cal,calBad=!!cal&&(!cal.raw||cal.cv>.1||Math.abs(cal.ratio-1)>.15);
+ const measured=session.records.filter(r=>!['warm','rest'].includes(r.phase)),frames=measured.reduce((n,r)=>n+(r.frames||0),0),slow=measured.reduce((n,r)=>n+(r.slowFrames||0),0),lag=frames>0&&slow/frames>.08,cal=session.config.cal,calBad=!!calibrationIssue(cal);
  const enough=usable.length>=2,stable=!!best&&best.spread/Math.max(10,best.score)<.2,raw=session.input.raw===true,conditions=session.config.mode==='fps'&&raw&&!lag&&!calBad,eligible=conditions&&enough,agreement=!deep||fine[0]?.sens===best?.sens;
  const single=eligible&&stable&&!!second&&best.score-second.score>tol&&agreement,preferred=best?.sens??session.model?.candidate??session.start,reference=conditions&&final.length===1&&usable.length===1;
  const finalShots=session.records.filter(r=>r.phase===finalPhase).flatMap(r=>(r.trials||[]).filter(t=>!t.adaptation&&!t.censored)),corrections=finalShots.filter(t=>t.reversals>=2).length/Math.max(1,finalShots.length),observe=session.records.filter(r=>r.trackTime>0&&!['warm','rest'].includes(r.phase)),trackTime=observe.reduce((s,r)=>s+r.trackTime,0);
@@ -52,5 +59,5 @@ function targetAngles(originYaw,originPitch,dx,dy,maxPitch=.22){
 }
 const pathCache=new Map();
 function trackingPath(t,seed){let points=pathCache.get(seed);if(!points){const r=rng(seed);points=[{x:0,y:0}];for(let i=1;i<55;i++)points.push({x:(r()-.5)*.50,y:(r()-.5)*.10});if(pathCache.size>64)pathCache.delete(pathCache.keys().next().value);pathCache.set(seed,points);}const interval=1.15,k=Math.floor(Math.max(0,t)/interval),u=(Math.max(0,t)%interval)/interval,s=u*u*(3-2*u),a=points[k%points.length],b=points[(k+1)%points.length];return{yaw:a.x+(b.x-a.x)*s,pitch:a.y+(b.y-a.y)*s};}
-const api={VERSION,YAW,mean,median,mad,rng,shuffle,roundSens,fromCm,cm360,create,blocks,firstMovement,fitGain,recordMetrics,aggregate,refineValues,advance,kindAt,analysis,trackingPath,targetAngles};root.Protocol=api;if(typeof module!=='undefined')module.exports=api;
+const api={VERSION,YAW,mean,median,mad,rng,shuffle,roundSens,fromCm,cm360,create,blocks,firstMovement,fitGain,recordMetrics,aggregate,refineValues,advance,kindAt,calibrationIssue,analysis,trackingPath,targetAngles};root.Protocol=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

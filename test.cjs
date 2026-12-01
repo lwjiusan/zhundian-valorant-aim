@@ -62,10 +62,19 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,storage={}}={}
  async function ready(){startButtons.find(b=>b.dataset.start===duration).onclick();await $('prepare-start').onclick({isTrusted:true,pointerType:''});}
  async function space(repeat=false){let prevented=false;for(const f of events.get('keydown')||[])await f({key:' ',code:'Space',repeat,preventDefault(){prevented=true;}});for(let i=0;i<8;i++)await Promise.resolve();return prevented;}
  async function start(){await ready();await space();}
+ async function measureDistance(...readings){
+  for(const movementX of readings){
+   time+=600;
+   await $('cal-start').onclick();
+   for(const f of events.get('mousemove')||[])f({movementX,movementY:0});
+   time+=600;
+   for(const f of events.get('mousedown')||[])f({button:0});
+  }
+ }
  function tick(){time+=1000/60;raf(time);if(Math.round(time/(1000/60))%12===0)(events.get('mousedown')||[]).forEach(f=>f({button:0}));}
  async function finish(){for(let n=0;n<120000;n++){tick();if($('report').hidden===false)return JSON.parse(data['zhundian-v2-history'])[0];if(!$('arena-overlay').hidden&&!$('overlay-action').disabled&&$('overlay-action').onclick)await space();}throw Error('session did not finish');}
  function pause(){doc.hidden=true;(events.get('visibilitychange')||[]).forEach(f=>f());doc.hidden=false;paused=true;}
- return{$,data,ready,space,start,tick,finish,pause,events,report:window.testReport,get range(){return latestRange;},get time(){return time;}};
+ return{$,data,ready,space,start,measureDistance,tick,finish,pause,events,report:window.testReport,get range(){return latestRange;},get time(){return time;}};
 }
 
 (async()=>{
@@ -94,6 +103,57 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,storage={}}={}
  assert.equal(remembered.$('crosshair-preview').profile,C.defaultPreview);
  assert.equal(JSON.parse(remembered.data['zhundian-v2-crosshair']),null);
  console.log('PASS: static crosshair decoding, invalid-code handling, persistence, session lock and reset.');
+ const distance=harness({duration:'deep'});
+ await distance.ready();
+ assert.match(distance.$('cal-status').textContent,/未测量/);
+ assert.equal(distance.$('cal-warning').hidden,true);
+ assert.equal(distance.$('arena').hidden,false);
+ const calibration=harness({duration:'deep'});
+ calibration.$('cal-open').onclick();
+ await calibration.measureDistance(2564,2564,2564);
+ assert.match(calibration.$('cal-message').textContent,/18\.6%/);
+ assert.match(calibration.$('cal-status').textContent,/校准异常.*256\.4/);
+ assert.equal(calibration.$('cal-warning').hidden,false);
+ assert.match(calibration.$('cal-warning').textContent,/核对鼠标 DPI/);
+ calibration.$('cal-dialog').close();
+ const reopened=harness({duration:'deep',storage:calibration.data});
+ await reopened.ready();
+ assert.equal(reopened.$('arena').hidden,true);
+ assert.equal(reopened.data['zhundian-v2-session'],undefined);
+ assert.equal(reopened.$('cal-dialog').open,true);
+ assert.match(reopened.$('cal-message').textContent,/18\.6%/);
+ const initialSettings=calibration.data['zhundian-v2-settings'];
+ const badCalibration=JSON.parse(initialSettings).cal;
+ const interrupted=P.create({dpi:800,duration:'deep',mode:'fps',cal:badCalibration},1,'legacy-calibration','2026-01-01');
+ const prior=harness({storage:{'zhundian-v2-session':JSON.stringify(interrupted)}});
+ prior.$('resume-btn').onclick();
+ assert.match(prior.$('cal-warning').textContent,/本场不会给出灵敏度建议/);
+ prior.$('prepare-start').onclick({isTrusted:true,pointerType:'mouse'});
+ assert.equal(prior.$('arena').hidden,false);
+ const resumedSession=JSON.parse(prior.data['zhundian-v2-session']);
+ assert.equal(resumedSession.id,interrupted.id);
+ assert.equal(P.analysis(resumedSession).calBad,true);
+ const flatCalibration=harness({storage:{'zhundian-v2-settings':JSON.stringify({...JSON.parse(initialSettings),mode:'flat'})}});
+ await flatCalibration.ready();
+ assert.equal(flatCalibration.$('arena').hidden,false);
+ assert.match(flatCalibration.$('cal-status').textContent,/校准异常/);
+ const skipped=harness({duration:'deep',storage:{'zhundian-v2-settings':initialSettings}});
+ await skipped.ready();
+ skipped.$('cal-clear').onclick();
+ skipped.$('cal-dialog').close();
+ assert.equal(skipped.$('cal-warning').hidden,true);
+ await skipped.ready();
+ assert.equal(skipped.$('arena').hidden,false);
+ assert.equal(JSON.parse(skipped.data['zhundian-v2-session']).config.cal,null);
+ await reopened.measureDistance(3150,3150,3150);
+ assert.match(reopened.$('cal-status').textContent,/校准通过/);
+ assert.equal(reopened.$('cal-warning').hidden,true);
+ reopened.$('cal-dialog').close();
+ await reopened.ready();
+ assert.equal(reopened.$('arena').hidden,false);
+ assert.equal(P.calibrationIssue({...badCalibration,cv:.2}), 'spread');
+ assert.equal(P.calibrationIssue({...badCalibration,raw:false}), 'raw');
+ console.log('PASS: calibration warnings survive reopening, flag an 18.6% DPI mismatch before entry, and allow remeasurement, skipping, flat mode and existing-session recovery.');
  const manual=harness();await manual.ready();const initialClock=manual.$('hud-total').textContent;for(let i=0;i<180;i++)manual.tick();assert.equal(manual.range.targets.length,0);assert.equal(manual.$('hud-total').textContent,initialClock);assert.equal(manual.$('shot-feedback').textContent,'');await manual.space(true);assert.equal(manual.range.targets.length,0,'held Space must not launch');assert.equal(await manual.space(),true);assert.equal(manual.range.targets.length,1,'first target appears on Space, not after a delay');
  for(let i=0;i<1300&&manual.$('arena-overlay').hidden;i++)manual.tick();assert.equal(manual.$('arena-overlay').hidden,false);assert.match(manual.$('overlay-title').textContent,/正式/);assert.equal(manual.range.targets.length,0);const waitingClock=manual.$('hud-total').textContent;for(let i=0;i<300;i++)manual.tick();assert.equal(manual.$('hud-total').textContent,waitingClock,'ready time cannot consume a test');assert.equal(manual.range.targets.length,0);await manual.space();assert.equal(manual.range.targets.length,1);(manual.events.get('mousedown')||[]).forEach(f=>f({button:0}));assert.equal(manual.$('shot-feedback').textContent,'命中','the very first formal shot must work');assert.match(manual.$('hud-stage').textContent,/瞄准/);
  const legacy='[{"id":"legacy","finished":"2026-11-16","config":{"dpi":800,"mode":"fps"},"rounds":[]}]';

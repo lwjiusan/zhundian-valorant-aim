@@ -112,6 +112,31 @@ function method(){
 $('method-btn').onclick=method;$('home-method').onclick=method;$('footer-method').onclick=method;
 function saveSession(){if(active)write(SESSION,active);}
 function overlay(title,desc,label,action,kicker='GET READY'){const o=$('arena-overlay');o.hidden=false;$('overlay-title').textContent=title;$('overlay-desc').textContent=desc;$('overlay-kicker').textContent=kicker;$('overlay-action').textContent=label;$('overlay-action').disabled=false;$('overlay-action').onclick=action;}
+const fullscreenButton=$('arena-fullscreen');
+const isArenaFullscreen=()=>document.fullscreenElement===document.documentElement;
+let wasArenaFullscreen=false;
+fullscreenButton.hidden=!document.fullscreenEnabled;
+fullscreenButton.onclick=()=>setArenaFullscreen(!isArenaFullscreen());
+async function setArenaFullscreen(fullscreen){
+ if(isArenaFullscreen()===fullscreen)return;
+ try{
+  if(fullscreen){
+   await document.documentElement.requestFullscreen();
+   if($('arena').hidden&&isArenaFullscreen())await document.exitFullscreen();
+  }else await document.exitFullscreen();
+ }catch{
+  if(!$('arena').hidden&&isArenaFullscreen()!==fullscreen)toast('无法切换全屏，请重试或使用浏览器的全屏功能。');
+ }
+}
+document.addEventListener('fullscreenchange',()=>{
+ const fullscreen=isArenaFullscreen();
+ const exited=wasArenaFullscreen&&!fullscreen;
+ wasArenaFullscreen=fullscreen;
+ fullscreenButton.textContent=fullscreen?'退出全屏':'全屏';
+ if($('arena').hidden)return;
+ if(exited)pause('已退出全屏。');
+ if(!$('arena-overlay').hidden&&document.activeElement===fullscreenButton)$('overlay-action').focus({preventScroll:true});
+});
 function release(){purpose=null;if(document.pointerLockElement)document.exitPointerLock();}
 async function capture(which='game'){
  const el=$(which==='cal'?'cal-start':'game');if(typeof el.requestPointerLock!=='function')throw Error('当前浏览器不支持鼠标捕获，请使用电脑上的Chrome或Edge。');purpose=which;raw=false;el.focus({preventScroll:true});
@@ -193,16 +218,30 @@ function completeSegment(){if(run.trial)endTrial(true,true);const record=run.rec
 function elapsedTotal(){return active.records.reduce((s,r)=>s+r.duration,0)+(run?.elapsed||0);}
 function updateHud(){if(!active)return;if(performance.now()<hudAt)return;hudAt=performance.now()+100;const total=P.durationSeconds(active.config.duration,active),remain=Math.max(0,total-elapsedTotal()),seg=run?.seg,names={warm:'独立练习 · 不计成绩',sample:'瞄准分析',observe:'移动跟随',coarse:'范围粗筛',fine:'细致比较',verify:'建议短验证',validate:'独立验证',rest:'休息'};$('hud-total').textContent=clock(remain);$('hud-stage').textContent=seg?(names[seg.phase]||'挑战')+(run.waiting?' · 按空格开始':''):'准备';$('arena-progress-fill').style.width=Math.min(100,elapsedTotal()/total*100)+'%';const valid=(run?.record.trials||[]).filter(t=>!t.adaptation&&!t.censored);$('hud-stats').textContent=run?.kind==='track'?`跟随占比 ${run.record.trackTime?Math.round(100*run.record.onTime/run.record.trackTime):0}%`:`有效射击 ${valid.filter(t=>!t.timeout).length}　命中 ${valid.filter(t=>t.hit).length}`;$('hud-instruction').textContent=run?.kind==='track'?'准星跟住橙球，不需要点击':run?.waiting?'按空格开始本段，等待时不计时':'尽量又快又准，每个目标只点一次';$('hud-phase').textContent=active.config.mode==='flat'?'平面体验 · 不换算游戏灵敏度':active.config.duration==='quick'?'记录动作 → 估计 → 短验证 → 报告':'粗筛 → 细测 → 验证 → 报告';}
 function pause(reason){if(!run||run.paused||run.waiting||run.seg.phase==='rest')return;run.paused=true;active.pauses++;saveSession();release();overlay('已暂停，进度已保留。',reason+' 当前区段会从头重测，中断数据不进入报告。','按空格重测当前段',()=>acquireAndBegin(),'PAUSED');}
-function leave(){run=null;release();$('arena').hidden=true;range?.destroy?.();range=null;active=null;refresh();show('home');}
+function leave(){run=null;release();$('arena').hidden=true;setArenaFullscreen(false);range?.destroy?.();range=null;active=null;refresh();show('home');}
 $('overlay-exit').onclick=leave;$('pause-btn').onclick=()=>pause('你暂停了挑战。');
-function finish(){run=null;release();$('arena').hidden=true;range?.destroy?.();range=null;const session={...active,finished:new Date().toISOString()};history.unshift(session);history=history.slice(0,40);write(KEY+'-history',history);localStorage.removeItem(SESSION);active=null;refresh();report(session);}
+function finish(){run=null;release();$('arena').hidden=true;setArenaFullscreen(false);range?.destroy?.();range=null;const session={...active,finished:new Date().toISOString()};history.unshift(session);history=history.slice(0,40);write(KEY+'-history',history);localStorage.removeItem(SESSION);active=null;refresh();report(session);}
 window.addEventListener('blur',()=>pause('窗口失去焦点。'));
-window.addEventListener('resize',()=>{preview.resize();if(range){range.resize();pause('窗口尺寸发生变化。');}});
+window.addEventListener('resize',()=>{preview.resize();if(range){range.resize();pause(wasArenaFullscreen&&!isArenaFullscreen()?'已退出全屏。':'窗口尺寸发生变化。');}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause('页面切换到了后台。');});
-document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement){if(purpose==='game')pause('鼠标捕获已释放。');if(purpose==='cal'&&calCapture){calCapture=null;purpose=null;$('cal-message').textContent='本次已取消，请重新测量。';}}});
+document.addEventListener('pointerlockchange',()=>{
+ if(document.pointerLockElement)return;
+ if(purpose==='game'){
+  const fullscreen=isArenaFullscreen();
+  pause(fullscreen||wasArenaFullscreen?'已退出全屏。':'鼠标捕获已释放。');
+  if(fullscreen)setArenaFullscreen(false);
+ }
+ if(purpose==='cal'&&calCapture){calCapture=null;purpose=null;$('cal-message').textContent='本次已取消，请重新测量。';}
+});
 document.addEventListener('mousemove',e=>{if(purpose==='cal'&&calCapture){calCapture.x+=e.movementX;calCapture.y+=e.movementY;calCapture.total+=Math.hypot(e.movementX,e.movementY);return;}if(purpose==='game'&&run&&!run.paused&&!run.waiting&&document.pointerLockElement){range.move(e.movementX,e.movementY);sampleTrace();}});
 document.addEventListener('mousedown',e=>{if(e.button!==0)return;if(purpose==='cal'&&calCapture&&performance.now()>calGuard){endCal();return;}if(!run||run.paused||run.waiting||!document.pointerLockElement||purpose!=='game'||!run.trial||run.elapsed<run.seg.adapt)return;if(run.elapsed-run.lastClick<.06)return;run.lastClick=run.elapsed;endTrial(false);});
-document.addEventListener('keydown',e=>{if((e.code==='Space'||e.key===' ')&&active&&!$('arena').hidden&&!$('arena-overlay').hidden){e.preventDefault();if(!e.repeat&&!capturePending&&!$('overlay-action').disabled)$('overlay-action').onclick?.();return;}if(e.key.toLowerCase()==='r'&&purpose==='game'&&run&&!run.paused&&!run.waiting){if(run.trial)endTrial(true,true);range.reset();run.nextAt=run.elapsed+.2;stage('视角已重置','这次被中断的目标不计入分析。');}});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!$('arena').hidden&&isArenaFullscreen()){
+  e.preventDefault();
+  setArenaFullscreen(false);
+  return;
+ }
+ if((e.code==='Space'||e.key===' ')&&e.target!==fullscreenButton&&active&&!$('arena').hidden&&!$('arena-overlay').hidden){e.preventDefault();if(!e.repeat&&!capturePending&&!$('overlay-action').disabled)$('overlay-action').onclick?.();return;}if(e.key.toLowerCase()==='r'&&purpose==='game'&&run&&!run.paused&&!run.waiting){if(run.trial)endTrial(true,true);range.reset();run.nextAt=run.elapsed+.2;stage('视角已重置','这次被中断的目标不计入分析。');}});
 function table(groups){return `<div class="table-wrap"><table><thead><tr><th>候选设置</th><th>比较分 / 波动</th><th>任务命中率</th><th>每秒命中</th><th>成功命中用时</th><th>跟随占比</th><th>区段</th></tr></thead><tbody>${groups.map((g,i)=>`<tr class="${i===0?'best-row':''}"><td><b>${fmt(g.sens)}</b></td><td>${g.score.toFixed(1)} <small>±${g.spread.toFixed(1)}</small></td><td>${Math.round(g.accuracy*100)}%</td><td>${g.rate.toFixed(2)}</td><td>${g.time?Math.round(g.time)+' ms':'—'}</td><td>${g.tracking===null?'—':Math.round(g.tracking*100)+'%'}</td><td>${g.n}</td></tr>`).join('')}</tbody></table></div>`;}
 function report(session){
  const a=P.analysis(session),c=session.config,deep=c.duration==='deep',flat=c.mode==='flat',near=[...a.near].sort((x,y)=>x-y),can=a.eligible,point=can,reference=a.reference;let title,value,reason;

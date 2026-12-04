@@ -256,6 +256,16 @@ dialog{max-width:880px}dialog h2{font-size:32px}dialog h3{font-size:22px}dialog 
 }
 #prepare .prepare-timeline .input-help{margin-top:8px;text-align:center}
 
+:root:fullscreen{overflow:hidden}
+.overlay-controls{
+ display:flex;
+ justify-content:center;
+ flex-wrap:wrap;
+ column-gap:20px;
+ margin-top:12px;
+}
+.overlay-card .overlay-controls .text-link{margin:0}
+
 @media (min-width:821px){
  body:has(#prepare:not([hidden]))>.nav{height:clamp(70px,4.3vw,94px)}
 }

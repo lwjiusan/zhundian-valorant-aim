@@ -136,7 +136,15 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,storage={}}={}
  const $=id=>{if(!elements.has(id))elements.set(id,new El(id));return elements.get(id);};
  const startButtons=['quick','deep'].map(start=>{const e=new El(start);e.dataset.start=start;return e;});
  const modeButtons=['fps','flat'].map(mode=>{const e=new El(mode);e.dataset.mode=mode;return e;}),durationButtons=['quick','deep'].map(duration=>{const e=new El(duration);e.dataset.duration=duration;return e;});
- doc={hidden:false,pointerLockElement:null,getElementById:$,querySelectorAll:s=>s==='[data-mode]'?modeButtons:s==='[data-duration]'?durationButtons:s==='[data-start]'?startButtons:[],addEventListener(k,f){(events.get(k)||events.set(k,[]).get(k)).push(f);},exitPointerLock(){doc.pointerLockElement=null;(events.get('pointerlockchange')||[]).forEach(f=>f());},createElement:()=>new El('anchor')};
+ doc={hidden:false,pointerLockElement:null,fullscreenEnabled:true,fullscreenElement:null,getElementById:$,querySelectorAll:s=>s==='[data-mode]'?modeButtons:s==='[data-duration]'?durationButtons:s==='[data-start]'?startButtons:[],addEventListener(k,f){(events.get(k)||events.set(k,[]).get(k)).push(f);},exitPointerLock(){doc.pointerLockElement=null;(events.get('pointerlockchange')||[]).forEach(f=>f());},createElement:()=>new El('anchor')};
+ doc.documentElement={async requestFullscreen(){
+  doc.fullscreenElement=this;
+  (events.get('fullscreenchange')||[]).forEach(f=>f());
+ }};
+ doc.exitFullscreen=async()=>{
+  doc.fullscreenElement=null;
+  (events.get('fullscreenchange')||[]).forEach(f=>f());
+ };
  class TestRange{constructor(){this.mode='fps';this.sens=.42;this.targets=[];this.flashes=[];this.width=1280;this.height=720;this.f=500;this.yaw=0;this.pitch=0;this.cursor={x:640,y:360};}resize(){}reset(){this.targets=[];this.flashes=[];this.yaw=0;this.pitch=0;this.cursor={x:640,y:360};}move(){}draw(){}aimError(){return miss?2:0;}}
  const window={Protocol:P,Crosshair:{...C,paint:(canvas,profile)=>{canvas.profile=profile;}},makeRange:(_id,mode,_preview,crosshair)=>{latestRange=new TestRange();latestRange.mode=mode;latestRange.crosshair=mode==='fps'?crosshair:null;return latestRange;},Aim:{...A,Range:TestRange},scrollTo(){},addEventListener(k,f){(windowEvents.get(k)||windowEvents.set(k,[]).get(k)).push(f);}};
  const context=vm.createContext({window,document:doc,localStorage:{getItem:k=>data[k]??null,setItem:(k,v)=>{data[k]=v;},removeItem:k=>delete data[k]},performance:{now:()=>time},requestAnimationFrame:f=>{raf=f;},matchMedia:query=>({matches:query==='(any-pointer: fine)'}),setTimeout:()=>1,clearTimeout(){},navigator:{clipboard:{writeText:async()=>{}}},crypto:crypto.webcrypto,console,Blob,URL});
@@ -156,7 +164,7 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,storage={}}={}
  function tick(){time+=1000/60;raf(time);if(Math.round(time/(1000/60))%12===0)(events.get('mousedown')||[]).forEach(f=>f({button:0}));}
  async function finish(){for(let n=0;n<120000;n++){tick();if($('report').hidden===false)return JSON.parse(data['zhundian-v2-history'])[0];if(!$('arena-overlay').hidden&&!$('overlay-action').disabled&&$('overlay-action').onclick)await space();}throw Error('session did not finish');}
  function pause(){doc.hidden=true;(events.get('visibilitychange')||[]).forEach(f=>f());doc.hidden=false;paused=true;}
- return{$,data,ready,space,start,measureDistance,tick,finish,pause,events,report:window.testReport,get range(){return latestRange;},get time(){return time;}};
+ return{$,data,ready,space,start,measureDistance,tick,finish,pause,events,document:doc,report:window.testReport,get range(){return latestRange;},get time(){return time;}};
 }
 
 (async()=>{
@@ -236,6 +244,43 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,storage={}}={}
  assert.equal(P.calibrationIssue({...badCalibration,cv:.2}), 'spread');
  assert.equal(P.calibrationIssue({...badCalibration,raw:false}), 'raw');
  console.log('PASS: calibration warnings survive reopening, flag an 18.6% DPI mismatch before entry, and allow remeasurement, skipping, flat mode and existing-session recovery.');
+ const fullscreen=harness();
+ await fullscreen.ready();
+ const fullscreenButton=fullscreen.$('arena-fullscreen');
+ assert.equal(fullscreenButton.hidden,false);
+ await fullscreenButton.click();
+ assert.equal(fullscreen.document.fullscreenElement,fullscreen.document.documentElement);
+ assert.equal(fullscreenButton.textContent,'退出全屏');
+ assert.equal(fullscreen.$('arena-overlay').hidden,false);
+ assert.equal(fullscreen.range.targets.length,0);
+ await fullscreen.space();
+ for(let i=0;i<1300&&fullscreen.$('arena-overlay').hidden;i++)fullscreen.tick();
+ assert.match(fullscreen.$('overlay-title').textContent,/正式/);
+ await fullscreen.space();
+ for(let i=0;i<60;i++)fullscreen.tick();
+ const beforeExit=JSON.parse(fullscreen.data['zhundian-v2-session']);
+ for(const handler of fullscreen.events.get('keydown'))handler({key:'Escape',preventDefault(){}});
+ assert.equal(fullscreen.document.fullscreenElement,null);
+ assert.equal(fullscreenButton.textContent,'全屏');
+ assert.match(fullscreen.$('overlay-desc').textContent,/已退出全屏/);
+ const pausedInFullscreen=JSON.parse(fullscreen.data['zhundian-v2-session']);
+ assert.deepEqual(pausedInFullscreen.records,beforeExit.records);
+ assert.equal(pausedInFullscreen.index,beforeExit.index);
+ assert.equal(pausedInFullscreen.pauses,beforeExit.pauses+1);
+ await fullscreen.space();
+ assert.equal(fullscreen.$('arena-overlay').hidden,true);
+ await fullscreen.$('pause-btn').click();
+ await fullscreenButton.click();
+ await fullscreen.space();
+ fullscreen.document.exitPointerLock();
+ assert.equal(fullscreen.document.fullscreenElement,null);
+ assert.match(fullscreen.$('overlay-desc').textContent,/已退出全屏/);
+ await fullscreenButton.click();
+ await fullscreen.$('overlay-exit').click();
+ assert.equal(fullscreen.document.fullscreenElement,null);
+ assert.equal(fullscreen.$('arena').hidden,true);
+ assert.deepEqual(JSON.parse(fullscreen.data['zhundian-v2-session']).records,beforeExit.records);
+ console.log('PASS: fullscreen keeps the Space gate, exits on Escape or pointer release, and preserves completed segments.');
  const manual=harness();await manual.ready();const initialClock=manual.$('hud-total').textContent;for(let i=0;i<180;i++)manual.tick();assert.equal(manual.range.targets.length,0);assert.equal(manual.$('hud-total').textContent,initialClock);assert.equal(manual.$('shot-feedback').textContent,'');await manual.space(true);assert.equal(manual.range.targets.length,0,'held Space must not launch');assert.equal(await manual.space(),true);assert.equal(manual.range.targets.length,1,'first target appears on Space, not after a delay');
  for(let i=0;i<1300&&manual.$('arena-overlay').hidden;i++)manual.tick();assert.equal(manual.$('arena-overlay').hidden,false);assert.match(manual.$('overlay-title').textContent,/正式/);assert.equal(manual.range.targets.length,0);const waitingClock=manual.$('hud-total').textContent;for(let i=0;i<300;i++)manual.tick();assert.equal(manual.$('hud-total').textContent,waitingClock,'ready time cannot consume a test');assert.equal(manual.range.targets.length,0);await manual.space();assert.equal(manual.range.targets.length,1);(manual.events.get('mousedown')||[]).forEach(f=>f({button:0}));assert.equal(manual.$('shot-feedback').textContent,'命中','the very first formal shot must work');assert.match(manual.$('hud-stage').textContent,/瞄准/);
  const legacy='[{"id":"legacy","finished":"2026-11-16","config":{"dpi":800,"mode":"fps"},"rounds":[]}]';

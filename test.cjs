@@ -229,7 +229,7 @@ assert.equal(decoded.lines[1].show,false);
 assert.equal(C.parse('0').lines[1].offset,10);
 assert.equal(C.parse('0;P;h;0;0b;0;1b;0').outline,0);
 for(const bad of ['','junk','1;P','0;P;c','0;P;c;10','0;P;0l;1.5','0;P;0a;2','0;P;u;xyz','0;P;0b;2','0;P;P'])assert.equal(C.parse(bad),null,bad);
-function harness({duration='quick',mode='fps',raw=true,miss=false,storage={}}={}){
+function harness({duration='quick',mode='fps',raw=true,miss=false,fullscreenEnabled=true,fullscreenFails=false,storage={}}={}){
  let time=0,raf,doc,paused=false,latestRange;const elements=new Map(),events=new Map(),windowEvents=new Map();
  const initial={dpi:800,duration,mode,cal:null,sound:false};
  const data={...storage};if(!data['zhundian-v2-settings'])data['zhundian-v2-settings']=JSON.stringify(initial);
@@ -237,8 +237,9 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,storage={}}={}
  const $=id=>{if(!elements.has(id))elements.set(id,new El(id));return elements.get(id);};
  const startButtons=['quick','deep','tune'].map(start=>{const e=new El(start);e.dataset.start=start;return e;});
  const modeButtons=['fps','flat'].map(mode=>{const e=new El(mode);e.dataset.mode=mode;return e;}),durationButtons=['quick','deep'].map(duration=>{const e=new El(duration);e.dataset.duration=duration;return e;});
- doc={hidden:false,pointerLockElement:null,fullscreenEnabled:true,fullscreenElement:null,getElementById:$,querySelectorAll:s=>s==='[data-mode]'?modeButtons:s==='[data-duration]'?durationButtons:s==='[data-start]'?startButtons:[],addEventListener(k,f){(events.get(k)||events.set(k,[]).get(k)).push(f);},exitPointerLock(){doc.pointerLockElement=null;(events.get('pointerlockchange')||[]).forEach(f=>f());},createElement:()=>new El('anchor')};
+ doc={hidden:false,pointerLockElement:null,fullscreenEnabled,fullscreenElement:null,getElementById:$,querySelectorAll:s=>s==='[data-mode]'?modeButtons:s==='[data-duration]'?durationButtons:s==='[data-start]'?startButtons:[],addEventListener(k,f){(events.get(k)||events.set(k,[]).get(k)).push(f);},exitPointerLock(){doc.pointerLockElement=null;(events.get('pointerlockchange')||[]).forEach(f=>f());},createElement:()=>new El('anchor')};
  doc.documentElement={async requestFullscreen(){
+  if(fullscreenFails)throw Error('Fullscreen request denied');
   doc.fullscreenElement=this;
   (events.get('fullscreenchange')||[]).forEach(f=>f());
  }};
@@ -250,7 +251,12 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,storage={}}={}
  const window={Protocol:P,Crosshair:{...C,paint:(canvas,profile)=>{canvas.profile=profile;}},makeRange:(_id,mode,_preview,crosshair)=>{latestRange=new TestRange();latestRange.mode=mode;latestRange.crosshair=mode==='fps'?crosshair:null;return latestRange;},Aim:{...A,Range:TestRange},scrollTo(){},addEventListener(k,f){(windowEvents.get(k)||windowEvents.set(k,[]).get(k)).push(f);}};
  const context=vm.createContext({window,document:doc,localStorage:{getItem:k=>data[k]??null,setItem:(k,v)=>{data[k]=v;},removeItem:k=>delete data[k]},performance:{now:()=>time},requestAnimationFrame:f=>{raf=f;},matchMedia:query=>({matches:query==='(any-pointer: fine)'}),setTimeout:()=>1,clearTimeout(){},navigator:{clipboard:{writeText:async()=>{}}},crypto:crypto.webcrypto,console,Blob,URL});
  vm.runInContext(fs.readFileSync('./dist/app.js','utf8').replace(/\}\)\(\);\s*$/, 'window.testReport=report;})();'),context);
- async function ready(){startButtons.find(b=>b.dataset.start===duration).onclick();await $('prepare-start').onclick({isTrusted:true,pointerType:''});}
+ function chooseWindow(){if(!$('arena').hidden&&$('arena-overlay').dataset.chooseDisplay==='true')$('overlay-action').click();}
+ async function ready(skipDisplayPrompt=true){
+  startButtons.find(b=>b.dataset.start===duration).onclick();
+  await $('prepare-start').onclick({isTrusted:true,pointerType:''});
+  if(skipDisplayPrompt)chooseWindow();
+ }
  async function space(repeat=false){let prevented=false;for(const f of events.get('keydown')||[])await f({key:' ',code:'Space',repeat,preventDefault(){prevented=true;}});for(let i=0;i<8;i++)await Promise.resolve();return prevented;}
  async function start(){await ready();await space();}
  async function measureDistance(...readings){
@@ -265,10 +271,17 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,storage={}}={}
  function tick(){time+=1000/60;raf(time);if(Math.round(time/(1000/60))%12===0)(events.get('mousedown')||[]).forEach(f=>f({button:0}));}
  async function finish(){for(let n=0;n<120000;n++){tick();if($('report').hidden===false)return JSON.parse(data['zhundian-v2-history'])[0];if(!$('arena-overlay').hidden&&!$('overlay-action').disabled&&$('overlay-action').onclick)await space();}throw Error('session did not finish');}
  function pause(){doc.hidden=true;(events.get('visibilitychange')||[]).forEach(f=>f());doc.hidden=false;paused=true;}
- return{$,data,ready,space,start,measureDistance,tick,finish,pause,events,document:doc,startButtons,report:window.testReport,get range(){return latestRange;},get time(){return time;}};
+ return{$,data,ready,chooseWindow,space,start,measureDistance,tick,finish,pause,events,document:doc,startButtons,report:window.testReport,get range(){return latestRange;},get time(){return time;}};
 }
 
 (async()=>{
+ const notice=harness();
+ assert.equal(notice.$('update-notice').open,true);
+ notice.$('update-notice-close').click();
+ assert.equal(notice.$('update-notice').open,false);
+ const reopenedNotice=harness({storage:notice.data});
+ assert.equal(reopenedNotice.$('update-notice').open,undefined);
+ console.log('PASS: site update notice is dismissed once per release.');
  const imported=harness();
  const submit=()=>imported.$('crosshair-form').onsubmit({preventDefault(){}});
  imported.$('crosshair-code').value=customCrosshair;submit();
@@ -345,8 +358,32 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,storage={}}={}
  assert.equal(P.calibrationIssue({...badCalibration,cv:.2}), 'spread');
  assert.equal(P.calibrationIssue({...badCalibration,raw:false}), 'raw');
  console.log('PASS: calibration warnings survive reopening, flag an 18.6% DPI mismatch before entry, and allow remeasurement, skipping, flat mode and existing-session recovery.');
+ const windowed=harness({duration:'deep'});
+ await windowed.ready(false);
+ assert.equal(windowed.$('overlay-title').textContent,'要全屏测试吗？');
+ assert.equal(windowed.$('overlay-action').textContent,'窗口模式继续');
+ await windowed.space(true);
+ assert.equal(windowed.$('arena-overlay').dataset.chooseDisplay,'true');
+ await windowed.space();
+ assert.equal(windowed.$('overlay-action').textContent,'按空格开始粗筛');
+ assert.equal(windowed.document.fullscreenElement,null);
+ assert.equal(windowed.document.pointerLockElement,null);
+ assert.equal(windowed.range.targets.length,0);
+ await windowed.space();
+ assert.equal(windowed.range.targets.length,1);
+ const blocked=harness({fullscreenFails:true});
+ await blocked.ready(false);
+ await blocked.$('arena-fullscreen').click();
+ assert.match(blocked.$('toast').textContent,/无法切换全屏/);
+ assert.equal(blocked.$('overlay-action').disabled,false);
+ blocked.chooseWindow();
+ assert.equal(blocked.$('overlay-action').textContent,'按空格开始练习');
+ const unsupported=harness({fullscreenEnabled:false});
+ await unsupported.ready(false);
+ assert.equal(unsupported.$('arena-fullscreen').hidden,true);
+ assert.equal(unsupported.$('overlay-action').textContent,'按空格开始练习');
  const fullscreen=harness();
- await fullscreen.ready();
+ await fullscreen.ready(false);
  const fullscreenButton=fullscreen.$('arena-fullscreen');
  assert.equal(fullscreenButton.hidden,false);
  await fullscreenButton.click();
@@ -354,6 +391,7 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,storage={}}={}
  assert.equal(fullscreenButton.textContent,'退出全屏');
  assert.equal(fullscreen.$('arena-overlay').hidden,false);
  assert.equal(fullscreen.range.targets.length,0);
+ assert.equal(fullscreen.$('overlay-action').textContent,'按空格开始练习');
  await fullscreen.space();
  for(let i=0;i<1300&&fullscreen.$('arena-overlay').hidden;i++)fullscreen.tick();
  assert.match(fullscreen.$('overlay-title').textContent,/正式/);
@@ -362,7 +400,7 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,storage={}}={}
  const beforeExit=JSON.parse(fullscreen.data['zhundian-v2-session']);
  for(const handler of fullscreen.events.get('keydown'))handler({key:'Escape',preventDefault(){}});
  assert.equal(fullscreen.document.fullscreenElement,null);
- assert.equal(fullscreenButton.textContent,'全屏');
+ assert.equal(fullscreenButton.textContent,'进入全屏');
  assert.match(fullscreen.$('overlay-desc').textContent,/已退出全屏/);
  const pausedInFullscreen=JSON.parse(fullscreen.data['zhundian-v2-session']);
  assert.deepEqual(pausedInFullscreen.records,beforeExit.records);
@@ -381,7 +419,7 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,storage={}}={}
  assert.equal(fullscreen.document.fullscreenElement,null);
  assert.equal(fullscreen.$('arena').hidden,true);
  assert.deepEqual(JSON.parse(fullscreen.data['zhundian-v2-session']).records,beforeExit.records);
- console.log('PASS: fullscreen keeps the Space gate, exits on Escape or pointer release, and preserves completed segments.');
+ console.log('PASS: entry display choice, unsupported/denied fullscreen fallback, Space gate, Escape, pointer release and progress preservation.');
  const manual=harness();await manual.ready();const initialClock=manual.$('hud-total').textContent;for(let i=0;i<180;i++)manual.tick();assert.equal(manual.range.targets.length,0);assert.equal(manual.$('hud-total').textContent,initialClock);assert.equal(manual.$('shot-feedback').textContent,'');await manual.space(true);assert.equal(manual.range.targets.length,0,'held Space must not launch');assert.equal(await manual.space(),true);assert.equal(manual.range.targets.length,1,'first target appears on Space, not after a delay');
  for(let i=0;i<1300&&manual.$('arena-overlay').hidden;i++)manual.tick();assert.equal(manual.$('arena-overlay').hidden,false);assert.match(manual.$('overlay-title').textContent,/正式/);assert.equal(manual.range.targets.length,0);const waitingClock=manual.$('hud-total').textContent;for(let i=0;i<300;i++)manual.tick();assert.equal(manual.$('hud-total').textContent,waitingClock,'ready time cannot consume a test');assert.equal(manual.range.targets.length,0);await manual.space();assert.equal(manual.range.targets.length,1);(manual.events.get('mousedown')||[]).forEach(f=>f({button:0}));assert.equal(manual.$('shot-feedback').textContent,'命中','the very first formal shot must work');assert.match(manual.$('hud-stage').textContent,/瞄准/);
  const legacy='[{"id":"legacy","finished":"2026-11-16","config":{"dpi":800,"mode":"fps"},"rounds":[]}]';
@@ -395,6 +433,7 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,storage={}}={}
   assert.equal(resumeLegacy.$('selected-time').textContent,'约'+minutes+'分钟');
   assert.match(resumeLegacy.$('prepare-flow').innerHTML,/热身2分.*粗筛4分.*细测8分/);
   resumeLegacy.$('prepare-start').onclick({isTrusted:true,pointerType:'mouse'});
+  resumeLegacy.chooseWindow();
   assert.equal(resumeLegacy.$('overlay-action').textContent,'按空格开始练习');
   await resumeLegacy.space();
   assert.equal(resumeLegacy.$('hud-total').textContent,minutes+':00');
@@ -435,6 +474,8 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,storage={}}={}
  assert.equal(tune.$('arena').hidden,true);
  tune.$('original-sens').value='0.340';
  tune.$('prepare-start').onclick({isTrusted:true,pointerType:'mouse'});
+ assert.equal(tune.$('overlay-title').textContent,'要全屏测试吗？');
+ tune.chooseWindow();
  assert.equal(tune.$('hud-total').textContent,'20:00');
  assert.equal(tune.$('overlay-action').textContent,'按空格开始粗筛');
  assert.equal(tune.data['zhundian-v2-session'],legacySave);
@@ -443,6 +484,7 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,storage={}}={}
  assert.equal(resumedTune.$('original-sens').value,'0.34');
  assert.equal(resumedTune.$('original-sens').disabled,true);
  resumedTune.$('prepare-start').onclick({isTrusted:true,pointerType:'mouse'});
+ resumedTune.chooseWindow();
  await resumedTune.space();
  const t=await resumedTune.finish();
  assert.equal(t.records.length,20);

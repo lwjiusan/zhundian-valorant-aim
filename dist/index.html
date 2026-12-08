@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101619"><meta name="description" content="无畏契约灵敏度测试。24分钟深入验证，或用20分钟微调常用灵敏度。">
 <meta name="baidu-site-verification" content="codeva-KaKEPMsHsP" />
-<title>准点灵敏度测试</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css?v=2.5.0-mode-guide"></head><body>
+<title>准点灵敏度测试</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css?v=2.5.0-update-notice"></head><body>
 <header class="nav"><a class="brand" href="#home"><span class="brand-mark">⌖</span><b>准点</b><small>ZHUNDIAN</small></a><nav><button data-go="home" class="nav-link active">开始测试</button><button data-go="history" class="nav-link">测试记录 <span id="history-count">0</span></button><button id="method-btn" class="nav-link">测试原理 ↗</button></nav><span class="profile-tag"><i></i> VALORANT PROFILE</span></header>
 <main id="home" class="page">
 <section class="hero">
@@ -63,7 +63,7 @@
    <div class="form-row"><label for="dpi">鼠标 DPI</label><input id="dpi" type="number" min="100" max="32000" step="1" value="800" inputmode="numeric"></div><div class="dpi-presets" role="group" aria-label="DPI快捷设置"><button data-dpi="400">400</button><button data-dpi="800" class="selected">800</button><button data-dpi="1600">1600</button><button data-dpi="3200">3200</button></div>
    <div id="original-sens-fields" hidden>
     <div class="form-row"><label for="original-sens">常用灵敏度</label><input id="original-sens" type="number" min="0.010" max="9.090" step="0.001" inputmode="decimal" placeholder="例如 0.340" aria-describedby="original-sens-help"></div>
-    <p id="original-sens-help" class="input-help">填写游戏内的基础瞄准灵敏度。测试范围为原档上下 10%。</p>
+    <p id="original-sens-help" class="input-help">填写游戏内的基础瞄准灵敏度。</p>
    </div>
    <button id="cal-open" class="disclosure" type="button" aria-haspopup="dialog" aria-controls="cal-dialog">
     <span class="calibration-label">距离校准</span>
@@ -86,7 +86,29 @@
 <main id="history" class="page" hidden><div class="section-intro"><div class="eyebrow">YOUR SESSIONS</div><h1>每一次，都有据可查。</h1><p>记录保存在当前浏览器。清理浏览器数据会删除记录，建议导出需要保留的报告。</p></div><div id="history-list"></div></main>
 <main id="report" class="page" hidden></main>
 <footer><a class="brand" href="#home"><span class="brand-mark">⌖</span><b>准点</b></a><span>独立制作，非 Riot 官方产品 · 不读取游戏进程</span><button class="text-link" id="footer-method">方法与边界 ↗</button></footer>
+<dialog id="update-notice" aria-labelledby="update-title">
+ <h2 id="update-title" tabindex="-1" autofocus>准点更新了</h2>
+ <div class="update-notice-list">
+  <section>
+   <h3>移除 3 分钟快速测定入口</h3>
+   <p>主包实测发现，3 分钟时间太短，推荐结果不够准。之前的测试记录仍可查看。</p>
+  </section>
+  <section>
+   <h3>深入验证升级为 24 分钟</h3>
+   <p>只需填写鼠标 DPI，就能从多档灵敏度中找出更适合你的设置。初筛、细测和最终验证都统一为每档两段、每段 60 秒，取消热身，保留两次休息。</p>
+  </section>
+  <section>
+   <h3>新增 20 分钟常用灵敏度微调</h3>
+   <p>已有顺手的灵敏度？填写 DPI 和常用灵敏度，准点会围绕你的设置比较。新档优势不明显时，报告会建议保留原档。</p>
+  </section>
+  <section>
+   <h3>进靶场可选全屏或窗口模式</h3>
+   <p>全屏按钮已放大。选好显示方式后，再按空格开始计时。</p>
+  </section>
+ </div>
+ <div class="update-notice-actions"><button id="update-notice-close" class="primary" type="button">知道了</button></div>
+</dialog>
 <dialog id="info-dialog"><button class="close" aria-label="关闭">×</button><div id="info-content"></div></dialog>
 <dialog id="cal-dialog" aria-labelledby="cal-title"><button class="close" aria-label="关闭">×</button><h2 id="cal-title">鼠标距离校准</h2><p>建议先测量，帮助核对网页位移与实际距离。也可以跳过测量，按填写的 DPI 开始测试。</p><p>在鼠标垫上标记水平的 <b>10厘米</b>。鼠标放在起点，点击开始后单向移至终点，再单击左键。共做3次，不要抬鼠或来回移动。</p><p class="small-note">测量网页位移与实际距离的关系，不会擅自修正游戏数值，也不能单凭它证明网页与游戏完全一致。</p><div id="cal-readout" class="cal-readout">10 <small>cm / 每次</small></div><div id="cal-trials"></div><p id="cal-message" role="status"></p><button id="cal-start" class="primary full">开始第1次测量 →</button><button id="cal-clear" class="text-link">清除校准记录</button></dialog>
-<section id="arena" hidden aria-label="瞄准测试"><canvas id="game" tabindex="0"></canvas><div class="arena-hud"><div class="hud-brand">⌖ <b>准点</b><small id="hud-type">快速测定</small></div><div id="hud-stage">准备</div><div class="hud-right"><span>剩余 <b id="hud-total">03:00</b></span><button id="pause-btn">暂停 Esc</button></div></div><div class="arena-progress"><i id="arena-progress-fill"></i></div><div id="stage-toast" class="stage-toast"><b id="stage-toast-title"></b><span id="stage-toast-desc"></span></div><div class="arena-bottom"><span id="hud-stats">有效射击 0</span><div><b id="hud-instruction">每个目标只点一次，尽量又快又准</b><small>左键 射击 · Esc 暂停 · R 重置视角</small></div><span id="hud-phase">准备 → 分析 → 验证 → 报告</span></div><div id="arena-overlay" role="dialog" aria-labelledby="overlay-title" aria-describedby="overlay-desc"><div class="overlay-card"><div class="eyebrow" id="overlay-kicker">GET READY</div><h2 id="overlay-title">准备好就开始</h2><p id="overlay-desc"></p><button id="overlay-action" class="primary">开始热身 →</button><div class="overlay-controls"><button id="arena-fullscreen" class="text-link" type="button" hidden>全屏</button><button id="overlay-exit" class="text-link" type="button">保存进度，返回首页</button></div></div></div><div id="shot-feedback" class="shot-feedback"></div></section><div id="toast" role="status"></div>
-<script src="./crosshair.js?v=1"></script><script src="./engine.js?v=2.2.0-warm-range"></script><script src="./protocol.js?v=2.5.0-tune"></script><script src="./scene.js?v=2.2.0-warm-range"></script><script src="./app.js?v=2.5.0-two-modes"></script></body></html>
+<section id="arena" hidden aria-label="瞄准测试"><canvas id="game" tabindex="0"></canvas><div class="arena-hud"><div class="hud-brand">⌖ <b>准点</b><small id="hud-type">快速测定</small></div><div id="hud-stage">准备</div><div class="hud-right"><span>剩余 <b id="hud-total">03:00</b></span><button id="pause-btn">暂停 Esc</button></div></div><div class="arena-progress"><i id="arena-progress-fill"></i></div><div id="stage-toast" class="stage-toast"><b id="stage-toast-title"></b><span id="stage-toast-desc"></span></div><div class="arena-bottom"><span id="hud-stats">有效射击 0</span><div><b id="hud-instruction">每个目标只点一次，尽量又快又准</b><small>左键 射击 · Esc 暂停 · R 重置视角</small></div><span id="hud-phase">准备 → 分析 → 验证 → 报告</span></div><div id="arena-overlay" role="dialog" aria-labelledby="overlay-title" aria-describedby="overlay-desc"><div class="overlay-card"><div class="eyebrow" id="overlay-kicker">GET READY</div><h2 id="overlay-title">准备好就开始</h2><p id="overlay-desc"></p><div class="overlay-actions"><button id="arena-fullscreen" class="outline" type="button" hidden>进入全屏</button><button id="overlay-action" class="primary" type="button">按空格开始</button></div><button id="overlay-exit" class="text-link" type="button">保存进度，返回首页</button></div></div><div id="shot-feedback" class="shot-feedback"></div></section><div id="toast" role="status"></div>
+<script src="./crosshair.js?v=1"></script><script src="./engine.js?v=2.2.0-warm-range"></script><script src="./protocol.js?v=2.5.0-tune"></script><script src="./scene.js?v=2.2.0-warm-range"></script><script src="./app.js?v=2.5.0-update-notice"></script></body></html>

@@ -257,14 +257,40 @@ dialog{max-width:880px}dialog h2{font-size:32px}dialog h3{font-size:22px}dialog 
 #prepare .prepare-timeline .input-help{margin-top:8px;text-align:center}
 
 :root:fullscreen{overflow:hidden}
-.overlay-controls{
+.overlay-actions{
  display:flex;
  justify-content:center;
  flex-wrap:wrap;
- column-gap:20px;
- margin-top:12px;
+ gap:12px;
+ margin-top:24px;
 }
-.overlay-card .overlay-controls .text-link{margin:0}
+.overlay-actions #arena-fullscreen,.overlay-actions #overlay-action{
+ flex:1 1 170px;
+ min-width:0;
+ max-width:255px;
+ min-height:56px;
+ margin:0;
+ padding:12px 16px;
+ font-size:clamp(17px,2vw,22px);
+ font-weight:750;
+ line-height:1.4;
+}
+#arena-fullscreen {
+ border-color:#7c98aa;
+ background:#203c4d;
+}
+#arena-overlay[data-choose-display="true"] #arena-fullscreen {
+ border-color:var(--red);
+ background:var(--red);
+ color:#11191d;
+}
+#arena-overlay[data-choose-display="true"] #overlay-action {
+ clip-path:none;
+ border:1px solid #7c98aa;
+ background:#203c4d;
+ color:var(--ink);
+}
+#arena-overlay[data-choose-display="true"] #overlay-action::before {content:none}
 
 @media (min-width:821px){
  body:has(#prepare:not([hidden]))>.nav{height:clamp(70px,4.3vw,94px)}
@@ -381,4 +407,42 @@ dialog{max-width:880px}dialog h2{font-size:32px}dialog h3{font-size:22px}dialog 
 }
 @media(max-width:340px) {
  .test-choices {grid-template-columns:1fr}
+}
+
+#update-notice {
+ width:min(640px,calc(100% - 32px));
+ padding:30px 34px 28px;
+ border-top:3px solid var(--red);
+ background:linear-gradient(145deg,#1c2d37,#14232c);
+ box-shadow:0 24px 86px #0009;
+}
+#update-notice h2 {
+ margin:0 0 14px;
+ font-size:clamp(25px,4vw,34px);
+}
+.update-notice-list section {
+ padding:12px 0 13px;
+ border-top:1px solid #4e647280;
+}
+.update-notice-list h3 {
+ margin:0 0 4px;
+ font-size:17px;
+}
+.update-notice-list p {
+ font-size:15px;
+ line-height:1.7;
+}
+.update-notice-actions {
+ display:flex;
+ justify-content:flex-end;
+ margin-top:13px;
+}
+.update-notice-actions .primary {
+ min-width:140px;
+}
+@media(max-width:480px) {
+ #update-notice {padding:22px 20px}
+ .update-notice-list h3 {font-size:16px}
+ .update-notice-list p {font-size:14px}
+ .update-notice-actions .primary {width:100%}
 }

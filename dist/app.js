@@ -129,12 +129,24 @@ function method(){
 }
 $('method-btn').onclick=method;$('home-method').onclick=method;$('footer-method').onclick=method;
 function saveSession(){if(active)write(sessionKey(active.config.duration),active);}
-function overlay(title,desc,label,action,kicker='GET READY'){const o=$('arena-overlay');o.hidden=false;$('overlay-title').textContent=title;$('overlay-desc').textContent=desc;$('overlay-kicker').textContent=kicker;$('overlay-action').textContent=label;$('overlay-action').disabled=false;$('overlay-action').onclick=action;}
+function overlay(title,desc,label,action,kicker='GET READY',chooseDisplay=false){const o=$('arena-overlay');o.hidden=false;o.dataset.chooseDisplay=String(chooseDisplay);$('overlay-title').textContent=title;$('overlay-desc').textContent=desc;$('overlay-kicker').textContent=kicker;$('overlay-action').textContent=label;$('overlay-action').disabled=false;$('overlay-action').onclick=action;}
 const fullscreenButton=$('arena-fullscreen');
 const isArenaFullscreen=()=>document.fullscreenElement===document.documentElement;
+const supportsArenaFullscreen=()=>document.fullscreenEnabled&&typeof document.documentElement.requestFullscreen==='function';
 let wasArenaFullscreen=false;
-fullscreenButton.hidden=!document.fullscreenEnabled;
-fullscreenButton.onclick=()=>setArenaFullscreen(!isArenaFullscreen());
+fullscreenButton.hidden=!supportsArenaFullscreen();
+fullscreenButton.onclick=async()=>{
+ const session=active, choosing=$('arena-overlay').dataset.chooseDisplay==='true';
+ fullscreenButton.disabled=true;
+ if(choosing)$('overlay-action').disabled=true;
+ try{
+  await setArenaFullscreen(!isArenaFullscreen());
+  if(choosing&&active===session&&isArenaFullscreen())showArenaReady();
+ }finally{
+  fullscreenButton.disabled=false;
+  if(choosing&&active===session&&$('arena-overlay').dataset.chooseDisplay==='true')$('overlay-action').disabled=false;
+ }
+};
 async function setArenaFullscreen(fullscreen){
  if(isArenaFullscreen()===fullscreen)return;
  try{
@@ -150,11 +162,18 @@ document.addEventListener('fullscreenchange',()=>{
  const fullscreen=isArenaFullscreen();
  const exited=wasArenaFullscreen&&!fullscreen;
  wasArenaFullscreen=fullscreen;
- fullscreenButton.textContent=fullscreen?'退出全屏':'全屏';
+ fullscreenButton.textContent=fullscreen?'退出全屏':'进入全屏';
  if($('arena').hidden)return;
  if(exited)pause('已退出全屏。');
  if(!$('arena-overlay').hidden&&document.activeElement===fullscreenButton)$('overlay-action').focus({preventScroll:true});
 });
+function showArenaReady(){
+ const warm=active.plan[active.index]?.phase==='warm';
+ const instructions=warm?'按空格后才出球、计时和判定。先完成独立练习，正式采样另按空格启动。左键每球一次，跟随橙球不用点击。':'按空格后才出球、计时和判定。左键每球一次，跟随橙球不用点击。';
+ const startLabel=active.index?'按空格继续挑战':warm?'按空格开始练习':'按空格开始粗筛';
+ overlay('准备好，就开打。',instructions,startLabel,()=>acquireAndBegin());
+ $('overlay-action').focus({preventScroll:true});
+}
 function release(){purpose=null;if(document.pointerLockElement)document.exitPointerLock();}
 async function capture(which='game'){
  const el=$(which==='cal'?'cal-start':'game');if(typeof el.requestPointerLock!=='function')throw Error('当前浏览器不支持鼠标捕获，请使用电脑上的Chrome或Edge。');purpose=which;raw=false;el.focus({preventScroll:true});
@@ -192,10 +211,11 @@ $('prepare-start').onclick=event=>{
   hudAt=0;
   updateHud();
   saveSession();
-  const warm=active.plan[active.index]?.phase==='warm';
-  const instructions=warm?'按空格后才出球、计时和判定。先完成独立练习，正式采样另按空格启动。左键每球一次，跟随橙球不用点击。':'按空格后才出球、计时和判定。左键每球一次，跟随橙球不用点击。';
-  const startLabel=active.index?'按空格继续挑战':warm?'按空格开始练习':'按空格开始粗筛';
-  overlay('准备好，就开打。',instructions,startLabel,()=>acquireAndBegin());
+  fullscreenButton.hidden=!supportsArenaFullscreen();
+  if(!fullscreenButton.hidden&&!isArenaFullscreen()){
+   overlay('要全屏测试吗？','建议全屏。选择显示方式后，再按空格开始计时。','窗口模式继续',showArenaReady,'GET READY',true);
+   $('overlay-action').focus({preventScroll:true});
+  }else showArenaReady();
  }
  catch(e){$('prepare-error').textContent=e.message;$('prepare-error').hidden=false;}
 };
@@ -340,5 +360,10 @@ function endCal(){const t=calCapture;calCapture=null;calGuard=performance.now()+
 }
 $('cal-clear').onclick=()=>{settings.cal=null;persist();calTrials=[];refresh();renderCal();};$('cal-dialog').addEventListener('close',()=>{calCapture=null;if(purpose==='cal')release();});
 function animation(now){const dt=(now-lastFrame)/1000;lastFrame=now;if($('arena').hidden){if(view==='home'&&!document.hidden&&now-previewFrame>33){previewFrame=now;preview.yaw=Math.sin(now*.00013)*.06;preview.pitch=-.065;preview.targets=[{x:2.8,y:2.5,z:20,r:.30,kind:'flick',u:.6,v:.4}];preview.draw(now);}}else{if(run&&!run.paused&&!run.waiting){if(run.seg.phase==='rest')tickSegment(dt);else if(document.pointerLockElement&&$('arena-overlay').hidden){if(dt>.25)pause('检测到明显卡顿。');else{tickSegment(Math.max(0,dt));frameDeltas.push(dt);if(frameDeltas.length>60)frameDeltas.shift();}}}range?.draw(now);}if(feedbackUntil&&now>=feedbackUntil){$('shot-feedback').style.opacity='0';feedbackUntil=0;}if(now>stageUntil)$('stage-toast').classList.remove('show');requestAnimationFrame(animation);}
-refresh();requestAnimationFrame(animation);
+const updateNotice=$('update-notice'),updateNoticeKey=KEY+'-seen-update',updateNoticeVersion='2026-12-08';
+$('update-notice-close').onclick=()=>updateNotice.close();
+updateNotice.addEventListener('close',()=>write(updateNoticeKey,updateNoticeVersion));
+refresh();
+if(read(updateNoticeKey,null)!==updateNoticeVersion)updateNotice.showModal();
+requestAnimationFrame(animation);
 })();

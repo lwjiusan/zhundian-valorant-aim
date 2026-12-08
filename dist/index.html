@@ -1,18 +1,41 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101619"><meta name="description" content="分析瞄准轨迹、速度与准确度。3分钟获取初步灵敏度建议，22分钟深入比较验证，专为无畏契约鼠标玩家设计。">
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101619"><meta name="description" content="无畏契约灵敏度测试。24分钟深入验证，或用20分钟微调常用灵敏度。">
 <meta name="baidu-site-verification" content="codeva-KaKEPMsHsP" />
-<title>准点灵敏度测试</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css?v=2.3.0-arena-fullscreen"></head><body>
+<title>准点灵敏度测试</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css?v=2.5.0-mode-guide"></head><body>
 <header class="nav"><a class="brand" href="#home"><span class="brand-mark">⌖</span><b>准点</b><small>ZHUNDIAN</small></a><nav><button data-go="home" class="nav-link active">开始测试</button><button data-go="history" class="nav-link">测试记录 <span id="history-count">0</span></button><button id="method-btn" class="nav-link">测试原理 ↗</button></nav><span class="profile-tag"><i></i> VALORANT PROFILE</span></header>
 <main id="home" class="page">
-<section class="hero"><div class="hero-copy"><div class="eyebrow"><i></i>无畏契约 · 鼠标灵敏度测定</div><h1>你的灵敏度，<br><em>适合</em>现在的你吗？</h1><p class="hero-desc">换了鼠标，或总找不到舒服的手感？<br>分析真实瞄准表现，让调整更有依据。</p><div class="hero-signals"><span>看轨迹</span><span>看速度</span><span>看准确度</span></div><div class="hero-actions"><button class="primary" data-start="quick">开始3分钟测试 <span>↗</span></button><button class="outline" data-start="deep">22分钟，深入验证</button></div><p class="micro-copy">无需原灵敏度 · 无需下载 · 电脑鼠标即可</p></div><div class="hero-visual"><div class="visual-top"><span><i></i> ZHUNDIAN / RANGE 02</span><span>实时靶场预览</span></div><canvas id="preview" aria-label="实时渲染的第一人称靶场预览"></canvas><div class="scene-label label-one">首次落点 <span></span></div><div class="scene-label label-two">回拉修正 <span></span></div><div class="visual-bottom"><b>从动作里，找到调整方向。</b><span>输入 DPI 后开始 · 基础灵敏度</span></div></div></section>
+<section class="hero">
+ <div class="hero-copy">
+  <div class="eyebrow"><i></i>无畏契约 · 鼠标灵敏度测定</div>
+  <h1>你的灵敏度，<br><em>适合</em>现在的你吗？</h1>
+  <p class="hero-desc">换了鼠标，或总找不到舒服的手感？<br>分析真实瞄准表现，让调整更有依据。</p>
+  <div class="test-choices" role="group" aria-label="选择测试方式">
+   <button class="test-choice test-choice-primary" data-start="deep">
+    <span class="test-choice-intro"><b>只需填写 DPI</b><small>找出适合你的灵敏度</small></span>
+    <span class="test-choice-time"><b>24</b> 分钟</span>
+    <span class="test-choice-arrow" aria-hidden="true">↗</span>
+    <strong>深入验证</strong>
+   </button>
+   <button class="test-choice" data-start="tune">
+    <span class="test-choice-intro"><b>填写 DPI 和常用灵敏度</b><small>围绕现有灵敏度微调</small></span>
+    <span class="test-choice-time"><b>20</b> 分钟</span>
+    <span class="test-choice-arrow" aria-hidden="true">↗</span>
+    <strong>常用灵敏度微调</strong>
+   </button>
+  </div>
+  <p class="micro-copy">无需下载 · 电脑鼠标即可</p>
+ </div>
+ <div class="hero-visual"><div class="visual-top"><span><i></i> ZHUNDIAN / RANGE 02</span><span>实时靶场预览</span></div><canvas id="preview" aria-label="实时渲染的第一人称靶场预览"></canvas><div class="scene-label label-one">首次落点 <span></span></div><div class="scene-label label-two">回拉修正 <span></span></div><div class="visual-bottom"><b>从动作里，找到调整方向。</b><span>输入 DPI 后开始 · 基础灵敏度</span></div></div>
+</section>
 <section class="why"><div class="eyebrow"><i></i> WHY TEST</div><h2>少一点盲改，多一点依据。</h2><p class="section-desc">从你的实际操作出发，找一组值得尝试的设置。</p><div class="feature-grid"><article><svg viewBox="0 0 160 70" aria-hidden="true"><path d="M15 45Q60 2 100 20T145 50" fill="none" stroke="#ff6c77" stroke-dasharray="4 4"/><circle cx="100" cy="20" r="5" fill="#ff6372"/><circle cx="145" cy="50" r="5" fill="#bccacf"/><path d="M15 31v28M1 45h28" stroke="#f0eee7" stroke-width="2"/></svg><h3>第一次，甩到哪里？</h3><p>观察首次落点，是甩过头，还是差一点。</p></article><article><svg viewBox="0 0 160 70" aria-hidden="true"><circle cx="58" cy="35" r="23" stroke="#becbd1" fill="none"/><path d="M58 4v20m0 22v20M27 35h20m22 0h20" stroke="#becbd1" stroke-width="2"/><circle cx="58" cy="35" r="5" fill="#ff6372"/><circle cx="113" cy="44" r="17" fill="none" stroke="#becbd1"/><path d="M113 33v12h9" fill="none" stroke="#becbd1" stroke-width="2"/></svg><h3>够准，也要够快。</h3><p>同时观察命中速度、准确度和修正动作。</p></article><article><div class="ab-illustration"><span>A</span><b>↔</b><span>B</span></div><h3>算出建议，再验证。</h3><p>先估计方向，再用实际操作比较候选。</p></article></div></section>
 <section class="method-strip"><h2>你的建议，是这样来的</h2><div class="method-steps"><div><b>01</b>记录瞄准动作</div><span>→</span><div><b>02</b>算法分析规律</div><span>→</span><div><b>03</b>比较并给出建议</div></div><p>给出优先试用值，并说明把握程度；有效数据不足时建议复测。<button class="text-link" id="home-method">了解方法与边界 ↗</button></p></section>
-<section class="home-finish"><div class="eyebrow">YOUR MOUSE. YOUR SENS.</div><h2>先测一次，再决定怎么调。</h2><div class="finish-options"><button data-start="quick" class="finish-option featured"><span class="finish-icon">ϟ</span><div><h3>3分钟快速测定</h3><p>轨迹分析 + 短验证，获取初步调整方向</p></div><b>↗</b></button><button data-start="deep" class="finish-option"><span class="finish-icon">≋</span><div><h3>22分钟深入验证</h3><p>更多样本、交叉比较与独立复核</p></div><b>↗</b></button></div><p class="experiment-note">实验性个人设置工具。推荐针对当前设备、状态和任务，需要到游戏中验证。</p></section><div id="resume-banner" class="resume-banner" hidden><div><b>还有一场未完成的挑战</b><p id="resume-desc"></p></div><button class="outline" id="resume-btn">继续挑战 →</button><button class="text-link" id="discard-session">放弃</button></div>
+<section class="home-finish"><div class="eyebrow">YOUR MOUSE. YOUR SENS.</div><h2>先测一次，再决定怎么调。</h2><div class="finish-options"><button data-start="deep" class="finish-option featured"><span class="finish-icon">≋</span><div><h3>24分钟深入验证</h3><p>更多样本、交叉比较与独立复核</p></div><b>↗</b></button><button data-start="tune" class="finish-option"><span class="finish-icon" aria-hidden="true">±</span><div><h3>20分钟常用灵敏度微调</h3><p>围绕常用灵敏度上下 10% 比较</p></div><b>↗</b></button></div><p class="experiment-note">实验性个人设置工具。推荐针对当前设备、状态和任务，需要到游戏中验证。</p></section><div id="resume-banner" class="resume-banner" hidden><div><b>还有一场未完成的挑战</b><p id="resume-desc"></p></div><button class="outline" id="resume-btn">继续挑战 →</button><button class="text-link" id="discard-session">放弃</button></div>
+<div id="tune-resume-banner" class="resume-banner" hidden><div><b>还有一场未完成的微调</b><p id="tune-resume-desc"></p></div><button class="outline" id="tune-resume-btn">继续微调 →</button><button class="text-link" id="tune-discard-session">放弃</button></div>
 </main>
 <main id="prepare" class="page" hidden>
  <div class="prepare-heading">
   <div class="journey" aria-label="测试流程"><span class="on">准备</span><b aria-hidden="true">·</b><span>挑战</span><b aria-hidden="true">·</b><span>报告</span></div>
   <h1>准备好，就开打。</h1>
-  <p>确认鼠标 DPI，即可开始测试。</p>
+  <p id="prepare-intro">确认鼠标 DPI，即可开始测试。</p>
  </div>
  <div class="prepare-grid">
   <section class="prepare-guide" aria-labelledby="prepare-guide-title">
@@ -36,8 +59,12 @@
    </details>
   </section>
   <section class="settings-panel">
-   <div class="panel-title"><h2 id="selected-title">快速测定</h2><span id="selected-time">约3分钟</span></div>
+   <div class="panel-title"><h2 id="selected-title">深入验证</h2><span id="selected-time">约24分钟</span></div>
    <div class="form-row"><label for="dpi">鼠标 DPI</label><input id="dpi" type="number" min="100" max="32000" step="1" value="800" inputmode="numeric"></div><div class="dpi-presets" role="group" aria-label="DPI快捷设置"><button data-dpi="400">400</button><button data-dpi="800" class="selected">800</button><button data-dpi="1600">1600</button><button data-dpi="3200">3200</button></div>
+   <div id="original-sens-fields" hidden>
+    <div class="form-row"><label for="original-sens">常用灵敏度</label><input id="original-sens" type="number" min="0.010" max="9.090" step="0.001" inputmode="decimal" placeholder="例如 0.340" aria-describedby="original-sens-help"></div>
+    <p id="original-sens-help" class="input-help">填写游戏内的基础瞄准灵敏度。测试范围为原档上下 10%。</p>
+   </div>
    <button id="cal-open" class="disclosure" type="button" aria-haspopup="dialog" aria-controls="cal-dialog">
     <span class="calibration-label">距离校准</span>
     <span id="cal-recommend">建议先测量</span>
@@ -53,7 +80,7 @@
  <details class="prepare-timeline">
   <summary>查看测试流程</summary>
   <div class="prepare-flow" id="prepare-flow"></div>
-  <p class="input-help" id="prepare-explanation">3分钟是有效测试时长；暂停后重测区段的时间另计。</p>
+  <p class="input-help" id="prepare-explanation">时长包含两次休息，等待开始与暂停后的重测时间另计。</p>
  </details>
 </main>
 <main id="history" class="page" hidden><div class="section-intro"><div class="eyebrow">YOUR SESSIONS</div><h1>每一次，都有据可查。</h1><p>记录保存在当前浏览器。清理浏览器数据会删除记录，建议导出需要保留的报告。</p></div><div id="history-list"></div></main>
@@ -62,4 +89,4 @@
 <dialog id="info-dialog"><button class="close" aria-label="关闭">×</button><div id="info-content"></div></dialog>
 <dialog id="cal-dialog" aria-labelledby="cal-title"><button class="close" aria-label="关闭">×</button><h2 id="cal-title">鼠标距离校准</h2><p>建议先测量，帮助核对网页位移与实际距离。也可以跳过测量，按填写的 DPI 开始测试。</p><p>在鼠标垫上标记水平的 <b>10厘米</b>。鼠标放在起点，点击开始后单向移至终点，再单击左键。共做3次，不要抬鼠或来回移动。</p><p class="small-note">测量网页位移与实际距离的关系，不会擅自修正游戏数值，也不能单凭它证明网页与游戏完全一致。</p><div id="cal-readout" class="cal-readout">10 <small>cm / 每次</small></div><div id="cal-trials"></div><p id="cal-message" role="status"></p><button id="cal-start" class="primary full">开始第1次测量 →</button><button id="cal-clear" class="text-link">清除校准记录</button></dialog>
 <section id="arena" hidden aria-label="瞄准测试"><canvas id="game" tabindex="0"></canvas><div class="arena-hud"><div class="hud-brand">⌖ <b>准点</b><small id="hud-type">快速测定</small></div><div id="hud-stage">准备</div><div class="hud-right"><span>剩余 <b id="hud-total">03:00</b></span><button id="pause-btn">暂停 Esc</button></div></div><div class="arena-progress"><i id="arena-progress-fill"></i></div><div id="stage-toast" class="stage-toast"><b id="stage-toast-title"></b><span id="stage-toast-desc"></span></div><div class="arena-bottom"><span id="hud-stats">有效射击 0</span><div><b id="hud-instruction">每个目标只点一次，尽量又快又准</b><small>左键 射击 · Esc 暂停 · R 重置视角</small></div><span id="hud-phase">准备 → 分析 → 验证 → 报告</span></div><div id="arena-overlay" role="dialog" aria-labelledby="overlay-title" aria-describedby="overlay-desc"><div class="overlay-card"><div class="eyebrow" id="overlay-kicker">GET READY</div><h2 id="overlay-title">准备好就开始</h2><p id="overlay-desc"></p><button id="overlay-action" class="primary">开始热身 →</button><div class="overlay-controls"><button id="arena-fullscreen" class="text-link" type="button" hidden>全屏</button><button id="overlay-exit" class="text-link" type="button">保存进度，返回首页</button></div></div></div><div id="shot-feedback" class="shot-feedback"></div></section><div id="toast" role="status"></div>
-<script src="./crosshair.js?v=1"></script><script src="./engine.js?v=2.2.0-warm-range"></script><script src="./protocol.js?v=2.3.0-three-way-validation"></script><script src="./scene.js?v=2.2.0-warm-range"></script><script src="./app.js?v=2.3.0-arena-fullscreen"></script></body></html>
+<script src="./crosshair.js?v=1"></script><script src="./engine.js?v=2.2.0-warm-range"></script><script src="./protocol.js?v=2.5.0-tune"></script><script src="./scene.js?v=2.2.0-warm-range"></script><script src="./app.js?v=2.5.0-two-modes"></script></body></html>

@@ -295,3 +295,90 @@ dialog{max-width:880px}dialog h2{font-size:32px}dialog h3{font-size:22px}dialog 
  #prepare #cal-status{margin-left:0}
  #prepare #cal-open::after{margin-left:auto}
 }
+
+
+.test-choices {
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:14px;
+ width:min(100%,560px);
+ margin-top:32px;
+}
+.test-choice {
+ display:grid;
+ grid-template-columns:minmax(0,1fr) auto;
+ align-items:center;
+ gap:5px 6px;
+ padding:15px 16px 16px;
+ text-align:left;
+ border-block:1px solid #41525b;
+ background:linear-gradient(150deg,#26364090,#18242b30 75%);
+}
+.test-choice:hover:not(:disabled) {
+ border-color:#8298a3;
+ background-color:#28343a80;
+}
+.test-choice-primary {
+ border-top-color:var(--red);
+ background:linear-gradient(150deg,#513039a0,#282d33 72%);
+}
+.test-choice-time {
+ color:#afc0c8;
+ font-size:13px;
+ line-height:1;
+}
+.test-choice-time b {
+ color:var(--ink);
+ font-size:clamp(27px,3vw,35px);
+ font-weight:700;
+ letter-spacing:-.04em;
+ font-variant-numeric:tabular-nums;
+}
+.test-choice-primary .test-choice-time b {
+ color:#ff8290;
+}
+.test-choice-arrow {
+ display:grid;
+ place-items:center;
+ width:32px;
+ height:32px;
+ border:1px solid #586c78;
+ border-radius:50%;
+ font-size:17px;
+ line-height:1;
+}
+.test-choice-primary .test-choice-arrow {
+ border-color:var(--red);
+ background:var(--red);
+ color:#171a1c;
+}
+.test-choice-intro,.test-choice strong {
+ grid-column:1/-1;
+}
+.test-choice-intro {
+ display:grid;
+ gap:2px;
+ padding-bottom:10px;
+ margin-bottom:5px;
+ border-bottom:1px solid #c2ccd031;
+ font-size:14px;
+ line-height:1.45;
+}
+.test-choice strong {
+ font-size:clamp(16px,1.5vw,21px);
+ line-height:1.4;
+}
+.test-choice-intro small {
+ color:#afc0c8;
+ font-size:13px;
+ line-height:1.5;
+}
+@media(max-width:480px) {
+ .test-choices {gap:10px;margin-top:22px}
+ .test-choice {padding:11px 10px 12px}
+ .test-choice-intro {font-size:13px;padding-bottom:8px}
+ .test-choice-arrow {width:26px;height:26px;font-size:14px}
+}
+@media(max-width:340px) {
+ .test-choices {grid-template-columns:1fr}
+}

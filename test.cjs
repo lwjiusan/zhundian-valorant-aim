@@ -17,6 +17,7 @@ for(let seed=0;seed<20;seed++)for(let t=0;t<60;t+=.01){const a=P.trackingPath(t,
 function savedDeep(threeWay=false){
  const session=P.create({dpi:800,duration:'deep',mode:'fps'},17,'legacy-deep','2026-12-03');
  session.version=threeWay?'2.3.0':'2.2.0';
+ delete session.randomRedTargets;
  if(!threeWay)delete session.validationCandidateCount;
  session.plan=[
   {phase:'warm',duration:120,adapt:0,sens:session.start,seed:session.seed},
@@ -250,7 +251,7 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,fullscreenEnab
  class TestRange{constructor(){this.mode='fps';this.sens=.42;this.targets=[];this.flashes=[];this.width=1280;this.height=720;this.f=500;this.yaw=0;this.pitch=0;this.cursor={x:640,y:360};}resize(){}reset(){this.targets=[];this.flashes=[];this.yaw=0;this.pitch=0;this.cursor={x:640,y:360};}move(){}draw(){}aimError(){return miss?2:0;}}
  const window={Protocol:P,Crosshair:{...C,paint:(canvas,profile)=>{canvas.profile=profile;}},makeRange:(_id,mode,_preview,crosshair)=>{latestRange=new TestRange();latestRange.mode=mode;latestRange.crosshair=mode==='fps'?crosshair:null;return latestRange;},Aim:{...A,Range:TestRange},scrollTo(){},addEventListener(k,f){(windowEvents.get(k)||windowEvents.set(k,[]).get(k)).push(f);}};
  const context=vm.createContext({window,document:doc,localStorage:{getItem:k=>data[k]??null,setItem:(k,v)=>{data[k]=v;},removeItem:k=>delete data[k]},performance:{now:()=>time},requestAnimationFrame:f=>{raf=f;},matchMedia:query=>({matches:query==='(any-pointer: fine)'}),setTimeout:()=>1,clearTimeout(){},navigator:{clipboard:{writeText:async()=>{}}},crypto:crypto.webcrypto,console,Blob,URL});
- vm.runInContext(fs.readFileSync('./dist/app.js','utf8').replace(/\}\)\(\);\s*$/, 'window.testReport=report;})();'),context);
+ vm.runInContext(fs.readFileSync('./dist/app.js','utf8').replace(/\}\)\(\);\s*$/, 'window.testReport=report;window.testTrial=()=>run?.trial;})();'),context);
  function chooseWindow(){if(!$('arena').hidden&&$('arena-overlay').dataset.chooseDisplay==='true')$('overlay-action').click();}
  async function ready(skipDisplayPrompt=true){
   startButtons.find(b=>b.dataset.start===duration).onclick();
@@ -268,10 +269,10 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,fullscreenEnab
    for(const f of events.get('mousedown')||[])f({button:0});
   }
  }
- function tick(){time+=1000/60;raf(time);if(Math.round(time/(1000/60))%12===0)(events.get('mousedown')||[]).forEach(f=>f({button:0}));}
+ function tick(shoot=true){time+=1000/60;raf(time);if(shoot&&Math.round(time/(1000/60))%12===0)(events.get('mousedown')||[]).forEach(f=>f({button:0}));}
  async function finish(){for(let n=0;n<120000;n++){tick();if($('report').hidden===false)return JSON.parse(data['zhundian-v2-history'])[0];if(!$('arena-overlay').hidden&&!$('overlay-action').disabled&&$('overlay-action').onclick)await space();}throw Error('session did not finish');}
  function pause(){doc.hidden=true;(events.get('visibilitychange')||[]).forEach(f=>f());doc.hidden=false;paused=true;}
- return{$,data,ready,chooseWindow,space,start,measureDistance,tick,finish,pause,events,document:doc,startButtons,report:window.testReport,get range(){return latestRange;},get time(){return time;}};
+ return{$,data,ready,chooseWindow,space,start,measureDistance,tick,finish,pause,events,document:doc,startButtons,report:window.testReport,trial:window.testTrial,get range(){return latestRange;},get time(){return time;}};
 }
 
 (async()=>{
@@ -420,6 +421,59 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,fullscreenEnab
  assert.equal(fullscreen.$('arena').hidden,true);
  assert.deepEqual(JSON.parse(fullscreen.data['zhundian-v2-session']).records,beforeExit.records);
  console.log('PASS: entry display choice, unsupported/denied fullscreen fallback, Space gate, Escape, pointer release and progress preservation.');
+ async function observeRedTargets(session,index){
+  const tune=session.config.duration==='tune';
+  const key=tune?'zhundian-v2-tune-session':'zhundian-v2-session';
+  const game=harness({storage:{[key]:JSON.stringify({...session,index})}});
+  game.$(tune?'tune-resume-btn':'resume-btn').click();
+  game.$('prepare-start').onclick({isTrusted:true,pointerType:'mouse'});
+  game.chooseWindow();
+  await game.space();
+  const observed={micro:[],flick:[]};
+  let previous,lastShot=-12;
+  for(let frame=0;frame<2700&&observed.flick.length<24;frame++){
+   const trial=game.trial();
+   if(trial&&trial!==previous&&observed[trial.kind].length<24){
+    const {yaw,pitch,direction}=trial;
+    observed[trial.kind].push({yaw,pitch,direction});
+   }
+   previous=trial;
+   if(trial&&frame-lastShot>=12){
+    for(const shoot of game.events.get('mousedown')||[])shoot({button:0});
+    lastShot=frame;
+   }
+   game.tick(false);
+  }
+  return observed;
+ }
+ for(const duration of ['deep','tune']){
+  const session=P.create({dpi:800,duration,mode:'fps',originalSens:.340},41,'random-targets','2026-12-09');
+  const first=await observeRedTargets(session,0);
+  const next=await observeRedTargets(session,1);
+  assert.equal(session.plan[0].seed,session.plan[1].seed);
+  for(const [kind,numberOfDirections,perBand] of [['micro',8,1],['flick',4,2]]){
+   const actual=first[kind];
+   assert.equal(actual.length,24);
+   assert.notDeepEqual(actual.map(target=>target.direction),next[kind].map(target=>target.direction));
+   assert.deepEqual(actual.map(JSON.stringify).sort(),next[kind].map(JSON.stringify).sort());
+   const counts=Array(numberOfDirections*3).fill(0);
+   for(const {yaw,pitch,direction} of actual){
+    const degrees=kind==='micro'?Math.hypot(yaw,pitch)/A.DEG:Math.abs(yaw)/A.DEG;
+    const band=Math.floor(kind==='micro'?degrees-1.2:(degrees-8)/(17/3));
+    counts[direction*3+band]++;
+   }
+   assert.deepEqual(counts,Array(numberOfDirections*3).fill(perBand));
+   const firstHalf=actual.slice(0,12);
+   assert.ok(new Set(firstHalf.map(target=>target.direction)).size>=numberOfDirections/2);
+  }
+  const later=session.plan.findIndex(segment=>segment.phase==='coarse'&&segment.block===1);
+  const secondRound=await observeRedTargets(session,later);
+  assert.notDeepEqual(first.micro.map(JSON.stringify).sort(),secondRound.micro.map(JSON.stringify).sort());
+  delete session.randomRedTargets;
+  const legacy=await observeRedTargets(session,0);
+  assert.deepEqual(legacy.micro.slice(0,8).map(target=>target.direction),[0,1,2,3,4,5,6,7]);
+ }
+ console.log('PASS: both timing modes keep matched red-target batches with different setting orders, balanced direction and distance, fresh rounds and legacy resume.');
  const manual=harness();await manual.ready();const initialClock=manual.$('hud-total').textContent;for(let i=0;i<180;i++)manual.tick();assert.equal(manual.range.targets.length,0);assert.equal(manual.$('hud-total').textContent,initialClock);assert.equal(manual.$('shot-feedback').textContent,'');await manual.space(true);assert.equal(manual.range.targets.length,0,'held Space must not launch');assert.equal(await manual.space(),true);assert.equal(manual.range.targets.length,1,'first target appears on Space, not after a delay');
  for(let i=0;i<1300&&manual.$('arena-overlay').hidden;i++)manual.tick();assert.equal(manual.$('arena-overlay').hidden,false);assert.match(manual.$('overlay-title').textContent,/正式/);assert.equal(manual.range.targets.length,0);const waitingClock=manual.$('hud-total').textContent;for(let i=0;i<300;i++)manual.tick();assert.equal(manual.$('hud-total').textContent,waitingClock,'ready time cannot consume a test');assert.equal(manual.range.targets.length,0);await manual.space();assert.equal(manual.range.targets.length,1);(manual.events.get('mousedown')||[]).forEach(f=>f({button:0}));assert.equal(manual.$('shot-feedback').textContent,'命中','the very first formal shot must work');assert.match(manual.$('hud-stage').textContent,/瞄准/);
  const legacy='[{"id":"legacy","finished":"2026-11-16","config":{"dpi":800,"mode":"fps"},"rounds":[]}]';

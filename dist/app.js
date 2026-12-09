@@ -236,17 +236,34 @@ async function acquireAndBegin(){
 function beginSegment(startNow=false){
  const planned=active.plan[active.index];if(!planned){finish();return;}const seg={...planned,adapt:0};range.reset();hudAt=0;range.sens=seg.sens;range.mode=active.config.mode;
  run={seg,elapsed:0,kind:'',kindAge:0,random:P.rng(seg.seed),index:0,trial:null,nextAt:0,lastClick:-1,paused:false,waiting:false,record:{phase:seg.phase,sens:seg.sens,block:seg.block??0,seed:seg.seed,duration:seg.duration,trials:[],microSeconds:0,flickSeconds:0,trackTime:0,onTime:0,trackError:0,frames:0,slowFrames:0},restStarted:performance.now()};
+ if(active.randomRedTargets&&seg.phase!=='rest'){
+  run.redTargets={micro:P.redTargetSampler(seg.seed,seg.sens,'micro'),flick:P.redTargetSampler(seg.seed,seg.sens,'flick')};
+ }
  if(seg.phase==='rest'){release();overlay('休息一下，再出手。','放松手腕，看看远处。休息结束后按空格继续。','休息中…',()=>{},'TAKE A BREAK');$('overlay-action').disabled=true;}
  else if(startNow){setKind(P.kindAt(seg,0));if(run.kind!=='track')spawn(run.kind);stage(phaseNames[seg.phase]||'本段开始',seg.phase==='warm'?'这是独立练习，命中反馈正常显示，数据不计入推荐。':'已开始计时，第一枪即正常判定。');}
  else waitForSegment();updateHud();
 }
 function stage(title,desc){$('stage-toast-title').textContent=title;$('stage-toast-desc').textContent=desc;$('stage-toast').classList.add('show');stageUntil=performance.now()+2700;}
-function spawn(kind){const r=run.random,seq=run.index++,micro=kind==='micro'||(kind==='mixed'&&r()<.3),direction=seq%8,signX=[1,-1,1,-1,1,-1,1,-1][direction],signY=[-1,1,1,-1,-1,1,1,-1][direction];let yaw,pitch;if(micro){const amp=(1.2+r()*3)*A.DEG,theta=(direction/8*Math.PI*2)+r()*.22;yaw=Math.cos(theta)*amp;pitch=Math.sin(theta)*amp;}else{yaw=signX*(8+r()*17)*A.DEG;pitch=signY*(.5+r()*3.2)*A.DEG;}
+function legacyRedOffset(micro,direction,random){
+ if(micro){
+  const amplitude=(1.2+random()*3)*A.DEG,angle=direction*Math.PI/4+random()*.22;
+  return {direction,yaw:amplitude*Math.cos(angle),pitch:amplitude*Math.sin(angle)};
+ }
+ const horizontal=[1,-1,1,-1,1,-1,1,-1][direction],vertical=[-1,1,1,-1,-1,1,1,-1][direction];
+ return {direction,yaw:horizontal*(8+random()*17)*A.DEG,pitch:vertical*(.5+random()*3.2)*A.DEG};
+}
+function spawn(kind){
+ const random=run.random,seq=run.index++;
+ const micro=kind==='micro'||(kind==='mixed'&&random()<.3),targetKind=micro?'micro':'flick';
+ const offset=run.redTargets?.[targetKind]()??legacyRedOffset(micro,seq%8,random);
  const flat=range.mode==='flat',depth=20,eyeHeight=1.65,radius=depth*Math.tan((micro?.28:.55)*A.DEG);
  const originYaw=flat?(range.cursor.x-range.width/2)/range.f:range.yaw,originPitch=flat?(range.cursor.y-range.height/2)/range.f:range.pitch;
- const floorPitch=flat?undefined:Math.atan2(eyeHeight-radius,depth),angles=P.targetAngles(originYaw,originPitch,yaw,pitch,floorPitch);
- yaw=angles.yaw;pitch=angles.pitch;const y=eyeHeight-depth*Math.tan(pitch);
- const target={x:depth*Math.tan(yaw),y:flat?y:Math.max(radius,y),z:depth,r:radius,kind:micro?'micro':'flick',u:.5+Math.tan(yaw)/2.5,v:.5+Math.tan(pitch)/1.4};range.targets=[target];const distance=Math.hypot(angles.deltaYaw,angles.deltaPitch)/A.DEG;run.trial={target,yaw:angles.deltaYaw,pitch:angles.deltaPitch,originYaw,originPitch,distance,direction,kind:micro?'micro':'flick',spawn:run.elapsed,spawnPerf:performance.now(),trace:[{t:0,p:0,side:0}],lastSample:0,adaptation:false};
+ const floorPitch=flat?undefined:Math.atan2(eyeHeight-radius,depth),angles=P.targetAngles(originYaw,originPitch,offset.yaw,offset.pitch,floorPitch);
+ const {yaw,pitch}=angles,y=eyeHeight-depth*Math.tan(pitch);
+ const target={x:depth*Math.tan(yaw),y:flat?y:Math.max(radius,y),z:depth,r:radius,kind:targetKind,u:.5+Math.tan(yaw)/2.5,v:.5+Math.tan(pitch)/1.4};
+ range.targets=[target];
+ const distance=Math.hypot(angles.deltaYaw,angles.deltaPitch)/A.DEG;
+ run.trial={target,yaw:angles.deltaYaw,pitch:angles.deltaPitch,originYaw,originPitch,distance,direction:offset.direction,kind:targetKind,spawn:run.elapsed,spawnPerf:performance.now(),trace:[{t:0,p:0,side:0}],lastSample:0,adaptation:false};
 }
 function sampleTrace(){const t=run?.trial;if(!t)return;const ms=performance.now()-t.spawnPerf;if(ms-t.lastSample<2)return;let x,y;if(range.mode==='flat'){x=(range.cursor.x-range.width/2)/range.f/A.DEG;y=(range.cursor.y-range.height/2)/range.f/A.DEG;}else{x=range.yaw/A.DEG;y=range.pitch/A.DEG;}x-=t.originYaw/A.DEG;y-=t.originPitch/A.DEG;const dx=t.yaw/A.DEG,dy=t.pitch/A.DEG,d=t.distance||1;t.trace.push({t:ms,p:(x*dx+y*dy)/d,side:(-x*dy+y*dx)/d});t.lastSample=ms;}
 function endTrial(timeout=false,censored=false){const t=run?.trial;if(!t)return;sampleTrace();const ms=Math.max(1,performance.now()-t.spawnPerf),error=range.aimError(t.target),first=P.firstMovement(t.trace,t.distance);let reversals=0,last=0,path=0;for(let i=1;i<t.trace.length;i++){const dp=t.trace[i].p-t.trace[i-1].p;path+=Math.hypot(dp,t.trace[i].side-t.trace[i-1].side);if(Math.abs(dp)>.04){const sign=Math.sign(dp);if(last&&sign!==last)reversals++;last=sign;}}const lastPoint=t.trace[t.trace.length-1];run.record.trials.push({kind:t.kind,distance:t.distance,direction:t.direction,hit:!timeout&&error<=1,timeout,censored,adaptation:t.adaptation,ms,error:Number.isFinite(error)?error:10,first,path,reversals,along:lastPoint.p-t.distance,side:lastPoint.side});

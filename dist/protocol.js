@@ -1,7 +1,7 @@
 /* Zhundian 2: original, experimental measurement code. No claim of clinical or esports validation. */
 (function(root){
 'use strict';
-const YAW=.07,VERSION='2.5.0',MIN_CANDIDATE_CHANGE=.04,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const YAW=.07,VERSION='2.5.1',MIN_CANDIDATE_CHANGE=.04,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;
 const median=a=>{if(!a.length)return 0;const b=[...a].sort((x,y)=>x-y),i=b.length>>1;return b.length%2?b[i]:(b[i-1]+b[i])/2;};
 const mad=a=>{const m=median(a);return median(a.map(x=>Math.abs(x-m)));};
@@ -10,6 +10,41 @@ const fromCm=(dpi,cm)=>roundSens(914.4/(dpi*YAW*cm));
 const cm360=(dpi,sens,countsPerCm)=>360/(sens*YAW*(countsPerCm||dpi/2.54));
 function rng(seed){let a=seed>>>0;return()=>{a+=0x6D2B79F5;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
 function shuffle(a,r){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function redTargetSampler(seed,sensitivity,kind){
+ const small=kind==='micro',radians=Math.PI/180;
+ const sampleSeed=seed^(small?0x243f6a88:0x13198a2e);
+ // The block seed defines the target set. The sensitivity only changes its order.
+ const sample=rng(sampleSeed),order=rng(sampleSeed^Math.imul(Math.round(sensitivity*1000),0x9e3779b1));
+ const directionCount=small?8:4,targetsPerBand=small?1:2;
+ let batch=[],index=0;
+ return ()=>{
+  if(index===batch.length){
+   const targets=[];
+   for(let direction=0;direction<directionCount;direction++){
+    for(let band=0;band<3;band++){
+     for(let repeat=0;repeat<targetsPerBand;repeat++){
+      const distance=band+sample(),jitter=sample();
+      let yaw,pitch;
+      if(small){
+       const radius=(1.2+distance)*radians;
+       const angle=direction*Math.PI/4+(jitter-.5)*.22;
+       yaw=radius*Math.cos(angle);
+       pitch=radius*Math.sin(angle);
+      }else{
+       const horizontal=[1,-1,1,-1][direction],vertical=[-1,1,1,-1][direction];
+       yaw=horizontal*(8+distance*(17/3))*radians;
+       pitch=vertical*(.5+jitter*3.2)*radians;
+      }
+      targets.push({yaw,pitch,direction});
+     }
+    }
+   }
+   batch=shuffle(targets,order);
+   index=0;
+  }
+  return batch[index++];
+ };
+}
 function blocks(values,reps,duration,adapt,phase,seed){const out=[],rand=rng(seed);for(let b=0;b<reps;b++){let order=shuffle(values,rand);if(out.length&&order[0]===out[out.length-1].sens)order.push(order.shift());for(const sens of order)out.push({phase,duration,adapt,sens,block:b,seed:seed+b*17117});}return out;}
 const DEEP_COARSE_DISTANCES=[80,57,40,28,20],DEEP_FINE_CANDIDATES=3,DEEP_SEGMENT_SECONDS=60,DEEP_REPEATS=2,REST_SECONDS=60;
 const NEW_VALIDATION_CANDIDATE_COUNT=3;
@@ -56,7 +91,7 @@ function create(config,seed,id,created){
   {phase:'sample',duration:80,adapt:0,sens:start,seed:seed+101},
   {phase:'observe',duration:20,adapt:0,sens:start,seed:seed+701}
  ];
- return {version:VERSION,id,created,...(deep||tune?{validationCandidateCount:NEW_VALIDATION_CANDIDATE_COUNT}:{}),config:{...config,baseline:null},seed,start,values,plan,index:0,records:[],model:null,input:{raw:true},pauses:0};
+ return {version:VERSION,id,created,...(deep||tune?{validationCandidateCount:NEW_VALIDATION_CANDIDATE_COUNT,randomRedTargets:true}:{}),config:{...config,baseline:null},seed,start,values,plan,index:0,records:[],model:null,input:{raw:true},pauses:0};
 }
 // Find the endpoint of the first fast submovement, before subsequent correction.
 function firstMovement(trace,distance){if(!trace||trace.length<7||distance<5)return null;const v=[];for(let i=1;i<trace.length;i++){const dt=(trace[i].t-trace[i-1].t)/1000;v.push(dt>0?(trace[i].p-trace[i-1].p)/dt:0);}const smooth=v.map((_,i)=>mean(v.slice(Math.max(0,i-2),Math.min(v.length,i+3))));let start=smooth.findIndex(x=>x>8);if(start<0)return null;let peak=0,peakIndex=start;for(let i=start;i<smooth.length&&trace[i].t-trace[start].t<600;i++){if(smooth[i]>peak){peak=smooth[i];peakIndex=i;}const falling=i>peakIndex+1&&smooth[i]<Math.max(5,peak*.22),reversal=i>peakIndex&&smooth[i]<-3;if((falling||reversal)&&trace[i].t-trace[start].t>=45){let end=i;if(falling){while(end+1<trace.length&&trace[end+1].t-trace[i].t<25)end++;if(mean(smooth.slice(i,Math.min(smooth.length,end+1)))>peak*.3)continue;}const p=trace[i].p,ratio=p/distance;if(ratio<.3||ratio>1.8)return null;return{ratio,amplitude:p,distance,startMs:trace[start].t,endMs:trace[i].t};}}return null;}
@@ -246,5 +281,5 @@ function targetAngles(originYaw,originPitch,dx,dy,maxPitch=.22){
 }
 const pathCache=new Map();
 function trackingPath(t,seed){let points=pathCache.get(seed);if(!points){const r=rng(seed);points=[{x:0,y:0}];for(let i=1;i<55;i++)points.push({x:(r()-.5)*.50,y:(r()-.5)*.10});if(pathCache.size>64)pathCache.delete(pathCache.keys().next().value);pathCache.set(seed,points);}const interval=1.15,k=Math.floor(Math.max(0,t)/interval),u=(Math.max(0,t)%interval)/interval,s=u*u*(3-2*u),a=points[k%points.length],b=points[(k+1)%points.length];return{yaw:a.x+(b.x-a.x)*s,pitch:a.y+(b.y-a.y)*s};}
-const api={VERSION,YAW,mean,median,mad,rng,shuffle,roundSens,fromCm,cm360,create,blocks,firstMovement,fitGain,recordMetrics,aggregate,refineValues,advance,comparisonStages,durationSeconds,tuneSettings,kindAt,calibrationIssue,analysis,trackingPath,targetAngles};root.Protocol=api;if(typeof module!=='undefined')module.exports=api;
+const api={VERSION,YAW,mean,median,mad,rng,shuffle,roundSens,fromCm,cm360,create,blocks,redTargetSampler,firstMovement,fitGain,recordMetrics,aggregate,refineValues,advance,comparisonStages,durationSeconds,tuneSettings,kindAt,calibrationIssue,analysis,trackingPath,targetAngles};root.Protocol=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

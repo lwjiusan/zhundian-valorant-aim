@@ -3,13 +3,18 @@ import protocol from './dist/protocol.js';
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
 const NOON_UTC = 4 * HOUR;
+const PERIOD_MS = 2 * DAY;
+const FIRST_NEW_PERIOD = Date.UTC(2026, 11, 15) + NOON_UTC;
+// The transition keeps the existing daily period number and its signed browser grants.
+const FIRST_PERIOD_NUMBER = Math.floor((FIRST_NEW_PERIOD - NOON_UTC) / DAY) - 1;
 const LOCK_MS = 10 * 60 * 1000;
 const COOKIE = '__Host-zhundian-pass';
 const encoder = new TextEncoder();
 
 function periodAt(now) {
-  const number = Math.floor((now - NOON_UTC) / DAY);
-  return { number, start: number * DAY + NOON_UTC, end: (number + 1) * DAY + NOON_UTC };
+  const offset = Math.floor((now - FIRST_NEW_PERIOD) / PERIOD_MS);
+  const start = FIRST_NEW_PERIOD + offset * PERIOD_MS;
+  return { number: FIRST_PERIOD_NUMBER + offset, start, end: start + PERIOD_MS };
 }
 
 async function sign(secret, value) {
@@ -252,6 +257,9 @@ export default {
   },
 
   async scheduled(event, env) {
+    const { start } = periodAt(event.scheduledTime);
+    // The daily trigger wakes up on off days, but only rollover mornings in UTC can send.
+    if (start < FIRST_NEW_PERIOD || event.scheduledTime >= start + HOUR) return;
     const notifier = env.ACCESS_STATE.get(env.ACCESS_STATE.idFromName('daily-email'));
     const result = await notifier.fetch('https://internal/notify', {
       method: 'POST', body: JSON.stringify({ time: event.scheduledTime })

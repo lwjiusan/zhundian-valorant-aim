@@ -46,16 +46,20 @@ function getCodes(env) {
   });
 }
 
-test('noon rollover, session authorization and private management', async t => {
-  t.mock.method(Date, 'now', () => Date.parse('2026-12-14T03:59:58Z'));
+test('transition keeps the current code today and rolls over every two days at noon', async t => {
+  let now = Date.parse('2026-12-14T03:59:58Z');
+  t.mock.method(Date, 'now', () => now);
   const env = environment();
   const { current, next } = await getCodes(env);
   assert.match(current.code, /^\d{4}$/);
   assert.notEqual(current.code, next.code);
-  assert.match(current.validity, /12月13日 12:00.*12月14日 12:00/);
+  assert.match(current.validity, /12月13日 12:00.*12月15日 12:00/);
   assert.equal((await post(env, 'admin', null)).status, 401);
   assert.equal((await post(env, 'session', settings)).status, 401);
   assert.equal((await post(env, 'verify', { code: current.code }, { Origin: 'https://example.com' })).status, 403);
+  now = Date.parse('2026-12-14T04:00:00Z');
+  assert.equal((await getCodes(env)).current.code, current.code);
+  now = Date.parse('2026-12-15T03:59:58Z');
   const verify = await post(env, 'verify', { code: current.code });
   assert.equal(verify.status, 200);
   assert.match(verify.headers.get('Set-Cookie'), /Max-Age=2; Path=\/; Secure; HttpOnly; SameSite=Strict/);
@@ -67,12 +71,17 @@ test('noon rollover, session authorization and private management', async t => {
     assert.equal(response.status, 200);
     assert.equal(session.plan.filter(segment => segment.phase === 'coarse').length, duration === 'deep' ? 10 : 6);
   }
-  t.mock.restoreAll();
-  t.mock.method(Date, 'now', () => Date.parse('2026-12-14T04:00:00Z'));
+  now = Date.parse('2026-12-15T04:00:00Z');
   assert.equal((await getCodes(env)).current.code, next.code);
   assert.equal((await post(env, 'session', settings, { Cookie: cookie })).status, 401);
   assert.equal((await post(env, 'verify', { code: current.code })).status, 401);
-  assert.equal((await post(env, 'verify', { code: next.code })).status, 200);
+  assert.equal((await post(env, 'verify', { code: next.code })).headers.get('Set-Cookie').includes('Max-Age=172800'), true);
+  now = Date.parse('2026-12-16T04:00:00Z');
+  const secondDay = await getCodes(env);
+  assert.equal(secondDay.current.code, next.code);
+  assert.match(secondDay.current.validity, /12月15日 12:00.*12月17日 12:00/);
+  now = Date.parse('2026-12-17T04:00:00Z');
+  assert.equal((await getCodes(env)).current.code, secondDay.next.code);
 });
 
 test('fifth failed attempt blocks verification for ten minutes', async t => {
@@ -101,6 +110,9 @@ test('mail retries failed send and skips further sends after acceptance', async 
     if (++attempts === 1) throw Error('temporary mail service failure');
     sent.push(message);
   });
+  await worker.scheduled({ scheduledTime: time }, env);
+  assert.equal(attempts, 0, 'the extension day does not send');
+  time = Date.parse('2026-12-15T04:00:00Z');
   await assert.rejects(worker.scheduled({ scheduledTime: time }, env));
   const { current } = await getCodes(env);
   time += 10 * 60 * 1000;
@@ -111,4 +123,11 @@ test('mail retries failed send and skips further sends after acceptance', async 
   assert.equal(sent.length, 1);
   assert.equal(sent[0].to, env.PASSCODE_EMAIL_TO);
   assert.ok(sent[0].text.includes(current.message));
+  time = Date.parse('2026-12-16T04:00:00Z');
+  await worker.scheduled({ scheduledTime: time }, env);
+  assert.equal(attempts, 2, 'the second day of a period does not send');
+  time = Date.parse('2026-12-17T04:00:00Z');
+  await worker.scheduled({ scheduledTime: time }, env);
+  assert.equal(sent.length, 2);
+  assert.ok(sent[1].text.includes((await getCodes(env)).current.message));
 });

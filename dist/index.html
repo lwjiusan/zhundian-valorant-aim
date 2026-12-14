@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101619"><meta name="description" content="无畏契约灵敏度测试。24分钟深入验证，或用20分钟微调常用灵敏度。">
 <meta name="baidu-site-verification" content="codeva-KaKEPMsHsP" />
-<title>准点灵敏度测试</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css?v=2.6.0-passcode"></head><body>
+<title>准点灵敏度测试</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css?v=2.6.1-notice"></head><body>
 <header class="nav"><a class="brand" href="#home"><span class="brand-mark">⌖</span><b>准点</b><small>ZHUNDIAN</small></a><nav><button data-go="home" class="nav-link active">开始测试</button><button data-go="history" class="nav-link">测试记录 <span id="history-count">0</span></button><button id="method-btn" class="nav-link">测试原理 ↗</button></nav><span class="profile-tag"><i></i> VALORANT PROFILE</span></header>
 <main id="home" class="page">
 <section class="hero">
@@ -87,24 +87,26 @@
 <main id="report" class="page" hidden></main>
 <footer><a class="brand" href="#home"><span class="brand-mark">⌖</span><b>准点</b></a><span>独立制作，非 Riot 官方产品 · 不读取游戏进程</span><button class="text-link" id="footer-method">方法与边界 ↗</button></footer>
 <dialog id="update-notice" aria-labelledby="update-title">
- <h2 id="update-title" tabindex="-1" autofocus>准点更新了</h2>
- <div class="update-notice-list">
+ <h2 id="update-title" tabindex="-1" autofocus>准点更新公告</h2>
+ <div class="update-notice-list" tabindex="0" role="region" aria-label="更新详情">
   <section>
-   <h3>移除 3 分钟快速测定入口</h3>
-   <p>主包实测发现，3 分钟时间太短，推荐结果不够准。之前的测试记录仍可查看。</p>
+   <h3>一、开新测试需要输入四位口令</h3>
+   <p>24 分钟深入验证和 20 分钟常用灵敏度微调<strong>继续免费</strong>。希望经常用的朋友点个关注，支持一下主包。</p>
+   <p><strong>四位口令在抖音粉丝群发布。从 12 月 15 日起，每两天更新一次，换码时间为北京时间中午 12 点。</strong>同一浏览器验证一次，本期内就能不限次数开测，无需注册。换码不会打断正在进行的测试，已有存档可以续测，历史报告照常查看。</p>
   </section>
   <section>
-   <h3>深入验证升级为 24 分钟</h3>
-   <p>只需填写鼠标 DPI，就能从多档灵敏度中找出更适合你的设置。初筛、细测和最终验证都统一为每档两段、每段 60 秒，取消热身，保留两次休息。</p>
+   <h3>二、现在能看到打到第几段、还剩多久</h3>
+   <p>靶场会显示<strong>当前段数、阶段完成百分比、本段剩余时间和总剩余时间</strong>。比如看到「候选粗筛 · 第 3/10 段」，就表示前两段已经完成，接下来打第三段。</p>
   </section>
   <section>
-   <h3>新增 20 分钟常用灵敏度微调</h3>
-   <p>已有顺手的灵敏度？填写 DPI 和常用灵敏度，准点会围绕你的设置比较。新档优势不明显时，报告会建议保留原档。</p>
+   <h3>三、卡顿或切窗口后，可以接着打</h3>
+   <p>短暂卡顿时，系统会跳过受影响的时间，保留之前的有效成绩。遇到严重卡顿或窗口失焦，测试会自动暂停。<strong>留在当前页面，恢复后可以从暂停处继续。</strong>如果刷新或退出页面，续测时会从未完成的那一段开头继续。</p>
   </section>
   <section>
-   <h3>进靶场可选全屏或窗口模式</h3>
-   <p>全屏按钮已放大。选好显示方式后，再按空格开始计时。</p>
+   <h3>四、遇到异常会明确提示</h3>
+   <p>每段结束后，系统会检查进度。发现异常时会停下来提醒，避免一直重复打同一段。鼠标捕获失败可以重试，存档失败也会明确提示。<strong>遇到问题，可以点「复制诊断信息」发给我</strong>，方便我查到具体卡在哪一步。</p>
   </section>
+  <p class="update-notice-note">测试时长、灵敏度选档、评分方式和红球随机规则保持原样。感谢之前反馈卡顿和重复粗筛的朋友。</p>
  </div>
  <div class="update-notice-actions"><button id="update-notice-close" class="primary" type="button">知道了</button></div>
 </dialog>
@@ -122,4 +124,4 @@
  </form>
 </dialog>
 <script src="./access.js?v=1"></script>
-<script src="./crosshair.js?v=1"></script><script src="./engine.js?v=2.2.0-warm-range"></script><script src="./protocol.js?v=2.5.1-red-targets"></script><script src="./scene.js?v=2.2.0-warm-range"></script><script src="./app.js?v=2.6.0-passcode"></script></body></html>
+<script src="./crosshair.js?v=1"></script><script src="./engine.js?v=2.2.0-warm-range"></script><script src="./protocol.js?v=2.5.1-red-targets"></script><script src="./scene.js?v=2.2.0-warm-range"></script><script src="./app.js?v=2.6.1-notice"></script></body></html>

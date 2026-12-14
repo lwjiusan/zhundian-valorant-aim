@@ -416,6 +416,20 @@ dialog{max-width:880px}dialog h2{font-size:32px}dialog h3{font-size:22px}dialog 
  background:linear-gradient(145deg,#1c2d37,#14232c);
  box-shadow:0 24px 86px #0009;
 }
+#update-notice[open] {
+ display:flex;
+ flex-direction:column;
+ max-height:88vh;
+ max-height:88dvh;
+ overflow:hidden;
+}
+.update-notice-list {
+ min-height:0;
+ overflow-y:auto;
+ overscroll-behavior:contain;
+}
+.update-notice-list strong {color:var(--ink)}
+.update-notice-note {padding-top:12px;border-top:1px solid #4e647280}
 #update-notice h2 {
  margin:0 0 14px;
  font-size:clamp(25px,4vw,34px);

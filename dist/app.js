@@ -485,7 +485,7 @@ function endCal(){const t=calCapture;calCapture=null;calGuard=performance.now()+
 }
 $('cal-clear').onclick=()=>{settings.cal=null;persist();calTrials=[];refresh();renderCal();};$('cal-dialog').addEventListener('close',()=>{calCapture=null;if(purpose==='cal')release();});
 function animation(now){const dt=(now-lastFrame)/1000;lastFrame=now;if($('arena').hidden){if(view==='home'&&!document.hidden&&now-previewFrame>33){previewFrame=now;preview.yaw=Math.sin(now*.00013)*.06;preview.pitch=-.065;preview.targets=[{x:2.8,y:2.5,z:20,r:.30,kind:'flick',u:.6,v:.4}];preview.draw(now);}}else{if(run&&!run.paused&&!run.waiting){if(run.seg.phase==='rest')tickSegment(dt);else if(document.pointerLockElement&&$('arena-overlay').hidden){if(dt>.25)frameGap(dt);else{run.gapBurst=0;tickSegment(Math.max(0,dt));frameDeltas.push(dt);if(frameDeltas.length>60)frameDeltas.shift();}}}range?.draw(now);}if(feedbackUntil&&now>=feedbackUntil){$('shot-feedback').style.opacity='0';feedbackUntil=0;}if(now>stageUntil)$('stage-toast').classList.remove('show');requestAnimationFrame(animation);}
-const updateNotice=$('update-notice'),updateNoticeKey=KEY+'-seen-update',updateNoticeVersion='2026-12-08';
+const updateNotice=$('update-notice'),updateNoticeKey=KEY+'-seen-update',updateNoticeVersion='2026-12-14';
 $('update-notice-close').onclick=()=>updateNotice.close();
 updateNotice.addEventListener('close',()=>write(updateNoticeKey,updateNoticeVersion));
 refresh();

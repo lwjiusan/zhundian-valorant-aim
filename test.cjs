@@ -249,7 +249,7 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,fullscreenEnab
   (events.get('fullscreenchange')||[]).forEach(f=>f());
  };
  class TestRange{constructor(){this.mode='fps';this.sens=.42;this.targets=[];this.flashes=[];this.width=1280;this.height=720;this.f=500;this.yaw=0;this.pitch=0;this.cursor={x:640,y:360};}resize(){}reset(){this.targets=[];this.flashes=[];this.yaw=0;this.pitch=0;this.cursor={x:640,y:360};}move(){}draw(){}aimError(){return miss?2:0;}}
- const window={Protocol:P,Crosshair:{...C,paint:(canvas,profile)=>{canvas.profile=profile;}},makeRange:(_id,mode,_preview,crosshair)=>{latestRange=new TestRange();latestRange.mode=mode;latestRange.crosshair=mode==='fps'?crosshair:null;return latestRange;},Aim:{...A,Range:TestRange},scrollTo(){},addEventListener(k,f){(windowEvents.get(k)||windowEvents.set(k,[]).get(k)).push(f);}};
+ const window={Protocol:P,ZhundianAccess:{start(config,onSession){onSession(P.create(config,crypto.randomBytes(4).readUInt32LE(),crypto.randomUUID(),new Date().toISOString()));}},Crosshair:{...C,paint:(canvas,profile)=>{canvas.profile=profile;}},makeRange:(_id,mode,_preview,crosshair)=>{latestRange=new TestRange();latestRange.mode=mode;latestRange.crosshair=mode==='fps'?crosshair:null;return latestRange;},Aim:{...A,Range:TestRange},scrollTo(){},addEventListener(k,f){(windowEvents.get(k)||windowEvents.set(k,[]).get(k)).push(f);}};
  const context=vm.createContext({window,document:doc,localStorage:{getItem:k=>data[k]??null,setItem:(k,v)=>{data[k]=v;},removeItem:k=>delete data[k]},performance:{now:()=>time},requestAnimationFrame:f=>{raf=f;},matchMedia:query=>({matches:query==='(any-pointer: fine)'}),setTimeout:()=>1,clearTimeout(){},navigator:{clipboard:{writeText:async()=>{}}},crypto:crypto.webcrypto,console,Blob,URL});
  vm.runInContext(fs.readFileSync('./dist/app.js','utf8').replace(/\}\)\(\);\s*$/, 'window.testReport=report;window.testTrial=()=>run?.trial;})();'),context);
  function chooseWindow(){if(!$('arena').hidden&&$('arena-overlay').dataset.chooseDisplay==='true')$('overlay-action').click();}
@@ -272,7 +272,7 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,fullscreenEnab
  function tick(shoot=true){time+=1000/60;raf(time);if(shoot&&Math.round(time/(1000/60))%12===0)(events.get('mousedown')||[]).forEach(f=>f({button:0}));}
  async function finish(){for(let n=0;n<120000;n++){tick();if($('report').hidden===false)return JSON.parse(data['zhundian-v2-history'])[0];if(!$('arena-overlay').hidden&&!$('overlay-action').disabled&&$('overlay-action').onclick)await space();}throw Error('session did not finish');}
  function pause(){doc.hidden=true;(events.get('visibilitychange')||[]).forEach(f=>f());doc.hidden=false;paused=true;}
- return{$,data,ready,chooseWindow,space,start,measureDistance,tick,finish,pause,events,document:doc,startButtons,report:window.testReport,trial:window.testTrial,get range(){return latestRange;},get time(){return time;}};
+ return{gap(ms){time+=ms;raf(time)},denyStorage(){context.localStorage.setItem=()=>{throw Error("quota")}},$,data,ready,chooseWindow,space,start,measureDistance,tick,finish,pause,events,document:doc,startButtons,report:window.testReport,trial:window.testTrial,get range(){return latestRange;},get time(){return time;}};
 }
 
 (async()=>{
@@ -421,10 +421,62 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,fullscreenEnab
  assert.equal(fullscreen.$('arena').hidden,true);
  assert.deepEqual(JSON.parse(fullscreen.data['zhundian-v2-session']).records,beforeExit.records);
  console.log('PASS: entry display choice, unsupported/denied fullscreen fallback, Space gate, Escape, pointer release and progress preservation.');
+ for(const duration of ['deep','tune']){
+  const game=harness({duration}), key=duration==='deep'?'zhundian-v2-session':'zhundian-v2-tune-session';
+  const count=duration==='deep'?10:6;
+  game.startButtons.find(b=>b.dataset.start===duration).onclick();
+  game.$('original-sens').value='0.340';
+  game.$('prepare-start').onclick({isTrusted:true,pointerType:'mouse'});
+  game.chooseWindow();
+  assert.ok(game.$('segment-label').textContent.includes('1/'+count));
+  await game.space();
+  for(let i=0;i<3540;i++)game.tick(false);
+  for(let i=0;i<3;i++)game.gap(300);
+  assert.equal(game.$('arena-overlay').hidden,true);
+  game.gap(1200);
+  assert.match(game.$('segment-label').textContent,/本段剩余 00:0[12]/);
+  await game.space();
+  game.pause();
+  assert.match(game.$('segment-warning').textContent,/多次/);
+  await game.$('copy-status').onclick();
+  assert.equal(game.$('copy-status').textContent,'已复制');
+  await game.space();
+  for(let i=0;i<80;i++)game.tick(false);
+  assert.ok(game.$('segment-label').textContent.includes('2/'+count));
+  const saved=JSON.parse(game.data[key]);
+  assert.equal(saved.index,1);
+  assert.equal(saved.stalls,4);
+  assert.equal(saved.records[0].trials.some(t=>t.ms>2500),false);
+  const reload=harness({storage:{[key]:JSON.stringify({...saved,index:0})}});
+  reload.$(duration==='deep'?'resume-btn':'tune-resume-btn').click();
+  reload.$('prepare-start').onclick({isTrusted:true,pointerType:'mouse'});
+  reload.chooseWindow();
+  assert.ok(reload.$('segment-label').textContent.includes('2/'+count));
+  for(let i=1;i<count;i++){
+   await game.space();
+   for(let f=0;f<3605;f++)game.tick(false);
+  }
+  assert.equal(game.$('overlay-kicker').textContent,'TAKE A BREAK');
+  for(let f=0;f<3605;f++)game.tick(false);
+  const lock=game.$('game').requestPointerLock;
+  game.$('game').requestPointerLock=async()=>{throw Error('denied')};
+  await game.space();await game.space();
+  assert.match(game.$('overlay-desc').textContent,/鼠标捕获/);
+  assert.equal(JSON.parse(game.data[key]).index,count+1);
+  game.$('game').requestPointerLock=lock;
+  await game.space();
+  assert.match(game.$('hud-stage').textContent,/细致比较.*1\/6/);
+  for(let n=0;n<5;n++)game.gap(350);
+  assert.match(game.$('overlay-desc').textContent,/连续卡顿/);
+  await game.space();
+  game.denyStorage();game.pause();
+  assert.match(game.$('segment-warning').textContent,/保存失败/);
+ }
+ console.log('PASS: both modes recover at 59s, repair a stale cursor, count rest once across lock failures and warn on storage denial.');
  async function observeRedTargets(session,index){
   const tune=session.config.duration==='tune';
   const key=tune?'zhundian-v2-tune-session':'zhundian-v2-session';
-  const game=harness({storage:{[key]:JSON.stringify({...session,index})}});
+  const game=harness({storage:{[key]:JSON.stringify({...session,index,records:session.plan.slice(0,index).map(p=>({...p,trials:[]}))})}});
   game.$(tune?'tune-resume-btn':'resume-btn').click();
   game.$('prepare-start').onclick({isTrusted:true,pointerType:'mouse'});
   game.chooseWindow();

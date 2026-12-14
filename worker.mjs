@@ -1,0 +1,261 @@
+import protocol from './dist/protocol.js';
+
+const HOUR = 3600000;
+const DAY = 24 * HOUR;
+const NOON_UTC = 4 * HOUR;
+const LOCK_MS = 10 * 60 * 1000;
+const COOKIE = '__Host-zhundian-pass';
+const encoder = new TextEncoder();
+
+function periodAt(now) {
+  const number = Math.floor((now - NOON_UTC) / DAY);
+  return { number, start: number * DAY + NOON_UTC, end: (number + 1) * DAY + NOON_UTC };
+}
+
+async function sign(secret, value) {
+  const key = await crypto.subtle.importKey(
+    'raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+  );
+  const bytes = await crypto.subtle.sign('HMAC', key, encoder.encode(value));
+  return [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function matches(left, right) {
+  const a = encoder.encode(left);
+  const b = encoder.encode(right);
+  if (a.length !== b.length) return false;
+  if (crypto.subtle.timingSafeEqual) return crypto.subtle.timingSafeEqual(a, b);
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
+async function passcode(secret, period) {
+  // Alternate the last digit's parity so two consecutive periods cannot share a code.
+  const hash = await sign(secret, 'passcode:' + period.number);
+  const value = (Number.parseInt(hash.slice(0, 12), 16) % 5000) * 2 + (period.number & 1);
+  return String(value).padStart(4, '0');
+}
+
+function json(value, status = 200, headers = {}) {
+  return Response.json(value, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
+}
+
+async function readJson(request) {
+  if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type') || '')) return null;
+  try {
+    if (!request.body) return null;
+    const reader = request.body.getReader();
+    const decoder = new TextDecoder();
+    let length = 0;
+    let text = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return JSON.parse(text + decoder.decode());
+      length += value.byteLength;
+      if (length > 4096) {
+        await reader.cancel();
+        return null;
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+  } catch {
+    return null;
+  }
+}
+
+function localDate(time) {
+  return new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric'
+  }).format(time);
+}
+
+async function codeDetails(secret, period) {
+  const code = await passcode(secret, period);
+  const validity = localDate(period.start) + ' 12:00 至 ' + localDate(period.end) + ' 12:00（北京时间）';
+  const message = [
+    '🎯 准点｜免费测试口令',
+    '本期口令 ' + code,
+    '有效期 ' + validity,
+    '准点 https://wa.laiborui.top/',
+    '验证一次即可在本期内不限次数开测。'
+  ].join('\n');
+  return { code, validity, message };
+}
+
+async function verifyCode(request, env) {
+  const data = await readJson(request);
+  if (typeof data?.code !== 'string' || !/^[0-9]{4}$/.test(data.code)) {
+    return json({ error: '请输入四位数字。' }, 400);
+  }
+
+  const now = Date.now();
+  const period = periodAt(now);
+  const valid = matches(data.code, await passcode(env.PASSCODE_SECRET, period));
+  const address = request.headers.get('CF-Connecting-IP') || 'local';
+  const bucket = await sign(env.PASSCODE_SECRET, 'attempts:' + address);
+  const limiter = env.ACCESS_STATE.get(env.ACCESS_STATE.idFromName(bucket));
+  const limit = await limiter.fetch('https://internal/attempt', {
+    method: 'POST', body: JSON.stringify({ valid })
+  });
+  if (limit.status === 429) return limit;
+  if (!limit.ok) return json({ error: '暂时无法验证，请稍后试一次。' }, 503);
+  if (!valid || periodAt(Date.now()).number !== period.number) {
+    return json({ error: '口令无效，请确认是否为本期口令。' }, 401);
+  }
+
+  const grant = period.number + '.' + crypto.randomUUID();
+  const token = grant + '.' + await sign(env.PASSCODE_SECRET, 'session:' + grant);
+  const maxAge = Math.floor((period.end - Date.now()) / 1000);
+  if (maxAge <= 0) return json({ error: '口令正在换期，请输入新一期口令。' }, 401);
+  return json({ expiresAt: period.end }, 200, {
+    'Set-Cookie': COOKIE + '=' + token + '; Max-Age=' + maxAge + '; Path=/; Secure; HttpOnly; SameSite=Strict'
+  });
+}
+
+async function createSession(request, env) {
+  const period = periodAt(Date.now());
+  const cookie = (request.headers.get('Cookie') || '').split(/;\s*/)
+    .find(value => value.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1) || '';
+  const [number, nonce, mac] = cookie.split('.');
+  if (number !== String(period.number) || !/^[0-9a-f-]{36}$/.test(nonce) || !/^[0-9a-f]{64}$/.test(mac)) {
+    return json({ error: '请输入本期口令。' }, 401);
+  }
+  const expected = await sign(env.PASSCODE_SECRET, 'session:' + number + '.' + nonce);
+  if (!matches(mac, expected) || periodAt(Date.now()).number !== period.number) {
+    return json({ error: '请输入本期口令。' }, 401);
+  }
+
+  const input = await readJson(request);
+  if (!input || !['deep', 'tune'].includes(input.duration) || !['fps', 'flat'].includes(input.mode)
+    || !Number.isInteger(input.dpi) || input.dpi < 100 || input.dpi > 32000) {
+    return json({ error: '请检查测试设置。' }, 400);
+  }
+  if (input.duration === 'tune') {
+    try {
+      protocol.tuneSettings(input.originalSens);
+    } catch (error) {
+      return json({ error: error.message }, 400);
+    }
+  }
+  const config = {
+    duration: input.duration, mode: input.mode, dpi: input.dpi, sound: Boolean(input.sound),
+    cal: input.cal ?? null, originalSens: input.originalSens,
+    crosshairCode: typeof input.crosshairCode === 'string' ? input.crosshairCode : undefined
+  };
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+  return json(protocol.create(config, seed, crypto.randomUUID(), new Date().toISOString()));
+}
+
+async function getAdminCodes(request, env) {
+  const key = env.PASSCODE_ADMIN_KEY;
+  if (typeof key !== 'string' || key.length < 32) return json({ error: '管理员访问尚未配置。' }, 503);
+  const auth = request.headers.get('Authorization') || '';
+  if (!matches(auth, 'Bearer ' + key)) return json({ error: '管理密钥无效。' }, 401);
+
+  const now = Date.now();
+  const period = periodAt(now);
+  const [current, next] = await Promise.all([
+    codeDetails(env.PASSCODE_SECRET, period),
+    codeDetails(env.PASSCODE_SECRET, periodAt(period.end))
+  ]);
+  return json({ current, next });
+}
+
+export class AccessState {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+  }
+
+  async fetch(request) {
+    if (new URL(request.url).pathname === '/notify') {
+      const { time } = await request.json();
+      return this.state.blockConcurrencyWhile(() => this.notify(time));
+    }
+
+    const { valid } = await request.json();
+    const storage = this.state.storage;
+    const now = Date.now();
+    const wait = await storage.transaction(async transaction => {
+      const previous = await transaction.get('attempts');
+      if (previous?.blockedUntil > now) return previous.blockedUntil - now;
+      if (valid) {
+        await transaction.delete('attempts');
+        return 0;
+      }
+      const failures = previous?.windowEnd > now ? previous.failures + 1 : 1;
+      const blockedUntil = failures >= 5 ? now + LOCK_MS : 0;
+      const windowEnd = failures === 1 ? now + LOCK_MS : previous.windowEnd;
+      await transaction.put('attempts', { failures, blockedUntil, windowEnd });
+      await transaction.setAlarm(Math.max(windowEnd, blockedUntil));
+      return blockedUntil ? LOCK_MS : 0;
+    });
+    return wait ? json({ error: '尝试次数过多，请稍后再试。' }, 429, {
+      'Retry-After': String(Math.ceil(wait / 1000))
+    }) : json({ ok: true });
+  }
+
+  async alarm() {
+    const storage = this.state.storage;
+    await storage.transaction(async transaction => {
+      const entry = await transaction.get('attempts');
+      if (!entry) return;
+      const expires = Math.max(entry.windowEnd, entry.blockedUntil);
+      if (expires > Date.now()) await transaction.setAlarm(expires);
+      else await transaction.delete('attempts');
+    });
+  }
+
+  async notify(time) {
+    const { state, env } = this;
+    const period = periodAt(time);
+    if (periodAt(Date.now()).number !== period.number) return json({ skipped: true });
+    if (await state.storage.get('sentPeriod') === period.number) return json({ skipped: true });
+    if (!env.PASSCODE_EMAIL_FROM || !env.PASSCODE_EMAIL_TO || !env.EMAIL || !(env.PASSCODE_SECRET?.length >= 32)) {
+      return json({ error: 'Email is not configured.' }, 503);
+    }
+
+    const details = await codeDetails(env.PASSCODE_SECRET, period);
+    try {
+      await env.EMAIL.send({
+        from: env.PASSCODE_EMAIL_FROM,
+        to: env.PASSCODE_EMAIL_TO,
+        subject: '准点｜' + localDate(period.start) + '口令',
+        text: '你可以复制下方消息到抖音粉丝群。\n\n' + details.message
+      });
+      await state.storage.put('sentPeriod', period.number);
+      return json({ sent: true });
+    } catch {
+      return json({ error: 'Email delivery request failed.' }, 502);
+    }
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+    if (!['/api/access/verify', '/api/access/session', '/api/access/admin'].includes(url.pathname)) {
+      return json({ error: '未找到接口。' }, 404);
+    }
+    const origin = request.headers.get('Origin');
+    if (request.method !== 'POST' || (origin && origin !== url.origin)) {
+      return json({ error: '请求方式无效。' }, 403);
+    }
+    if (!(env.PASSCODE_SECRET?.length >= 32)) {
+      return json({ error: '测试验证服务暂不可用。' }, 503);
+    }
+    if (url.pathname === '/api/access/admin') return getAdminCodes(request, env);
+    if (url.pathname === '/api/access/verify') return verifyCode(request, env);
+    return createSession(request, env);
+  },
+
+  async scheduled(event, env) {
+    const notifier = env.ACCESS_STATE.get(env.ACCESS_STATE.idFromName('daily-email'));
+    const result = await notifier.fetch('https://internal/notify', {
+      method: 'POST', body: JSON.stringify({ time: event.scheduledTime })
+    });
+    if (!result.ok) throw Error('准点口令邮件发送未成功，HTTP ' + result.status);
+  }
+};

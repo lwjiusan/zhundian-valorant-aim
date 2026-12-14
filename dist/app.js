@@ -57,7 +57,7 @@ function refresh(){
  $('prepare-intro').textContent=tune?'填写鼠标 DPI 和游戏里常用的基础瞄准灵敏度。':'确认鼠标 DPI，即可开始测试。';
  $('original-sens-fields').hidden=!tune;
  $('original-sens').disabled=pendingResume;
- $('prepare-explanation').textContent=quick?'约3分钟操作时长；每段按空格开始，等待及暂停重测时间另计。':'约'+minutes+'分钟包含两次休息；每段按空格开始，等待及重测时间另计。';
+ $('prepare-explanation').textContent=quick?'约3分钟操作时长；每段按空格开始，等待及暂停重测时间另计。':'约'+minutes+'分钟包含两次休息；每段按空格开始，等待及暂停时间另计。';
  const phaseLabels={warm:'热身',coarse:'粗筛',rest:'休息',fine:'细测',validate:'验证'};
  $('prepare-flow').innerHTML=quick?'<strong>挑战预览 · 3分钟</strong><span><b>20s</b>独立练习</span><span>→</span><span><b>100s</b>瞄准与跟随分析</span><span>→</span><span><b>60s</b>短验证</span>':
   '<strong>挑战预览 · '+minutes+'分钟</strong>'+P.comparisonStages(duration,resumed).map(({phase,seconds},index)=>'<span>'+(index?'→ ':'')+phaseLabels[phase]+seconds/60+'分</span>').join('');
@@ -125,11 +125,104 @@ for(const b of document.querySelectorAll('dialog .close'))b.onclick=()=>b.closes
 for(const d of document.querySelectorAll('dialog'))d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}});
 function confirmAction(title,description,action){$('info-content').innerHTML=`<h2>${title}</h2><p>${description}</p><button class="primary" id="confirm-action" style="margin-top:20px">确认</button>`;$('info-dialog').showModal();$('confirm-action').onclick=()=>{action();$('info-dialog').close();};}
 function method(){
- $('info-content').innerHTML=`<div class="eyebrow">METHOD / EXPERIMENTAL 2.5</div><h2>让建议有依据，也让限制看得见。</h2><p>准点是实验性的个人设置比较工具，尚未完成独立真人验证。它给出的是当前设备、状态与任务下的建议，不承诺唯一最优值或实战提升。</p><details><summary>旧版快速测定说明</summary><h3>首次动作估计与短验证</h3><p>20秒适应、80秒点击采样、20秒跟随观察，最后60秒比较测试起点与模型候选。没有原设置时，程序以约40cm/360°作为统一测试起点，这不是对个人的推荐。</p><p>记录全部命中、打空与超时。对每次动作寻找首次快速移动结束的位置，将它沿目标方向的投影与所需距离做鲁棒回归，估计系统性过冲或欠冲。模型候选约等于测试起点÷校准增益，单次调整限制在起点的70%–140%。这估计的是当前动作习惯，不是性能最优的证明。</p><p>模型至少需要18条可解析的首次动作、4种方向，并检查离散程度与前后段漂移。以上是工程阈值，未经人群校准。如果模型无法可靠解析，或模型候选与起点过于接近，剩余60秒自动改为低、中、高三候选各测两次，直接比较实际表现，不重复同一个起点伪装成对比。跟随滞后不直接用于反推灵敏度，避免把反应延迟误当成输入增益。</p><p>可靠且有明显调整方向时，起点与模型候选按A–B–B–A或B–A–A–B排列，每段15秒，由空格启动，第一枪正常计分。改用实际比较时，测试约为起点的0.8倍、1倍、1.25倍，每组两段各10秒，空格启动后直接计分；前后顺序对称，同区组共用目标序列。数值在测试中隐藏。</p></details><h3>24分钟：粗筛、细测、独立验证</h3><p>围绕约20–80cm/360°的5个起点交叉粗筛10分钟，休息1分钟。再用3档交叉细测6分钟，休息1分钟。最后用新目标交叉验证3档，共6分钟。细测保留粗筛第一、前两档的几何中点，以及根据粗筛第一档的首次动作轨迹估计的候选。轨迹档与中点相差不到4%时，用粗筛第二替换中点。轨迹样本不足、不够稳定或调整不到4%时，细测前两档和中点。</p><p>最终验证保留细测第一，通常同时比较第二和一个挑战档。挑战档优先用与前两档有区别的轨迹推算值，其次用几何中点。替换第二档的门槛取4分与前两档最大波动的两倍中的较大值。第一的领先超过门槛，且中点和轨迹档有足够区别时，就同时验证这两个新档位。两者相差不到4%时保留细测第二。</p><p>三个阶段每档各测两段，每段60秒。每段包含23秒小目标、23秒大幅度切换和14秒跟随。每区段先显示准备卡，按空格才开始出球、计时和判定。区段间等待不计入时长；无需手动改设置。深入验证按空格即开始正式粗筛。暂停与卡顿后的重测时间另计。</p><h3>20分钟常用灵敏度微调</h3><p>填写 DPI 和常用灵敏度。初筛比较原档与上下约10%，三阶段各测3档，各打两段60秒，中间各休息1分钟。细测保留原档和初筛表现最好的非原档，第三档用初筛胜者的可靠轨迹推算，或用两档几何中点。接近已有候选的档位会被跳过。</p><p>如果原档两轮都没排第一，且细测落后超过4分与两档最大波动两倍中的较大值，可把最终验证名额让给区别足够的新候选。最终验证使用新目标。没有直接比较支持调整时，建议继续用原档。</p><h3>计分同时考虑快与准</h3><p>每个目标只射击一次，打空也结束，约2秒不射击记超时。完成后直接换球，不设人工等待，也不逐枪重置视角；新的球相对于当前准星生成，在房间边界处向内安排。有效命中吞吐=命中数÷实际点击任务时间，任务命中率=命中数÷完整目标机会数（含超时）。比较分=100×(1−exp(−每秒命中/1.5))×√任务命中率。该曲线是可审计的初版启发式，未经科学验证。</p><p>跟随按准星在球内的时间占比与平均角度误差分别展示，不再直接用固定45/40/15权重混合成总分。最后优先比较同难度点击任务，并明确展示跟随变化。成功命中用时不是纯反应时间。</p><p>最终排序只依据最后验证阶段，各区段分数取中位数。波动以1.4826×MAD估计；差距未超过较大者（3分或两组波动）则视为接近。这是产品规则，不是显著性检验或“最佳值的置信区间”。至少两组候选各有两段、8次完整目标机会及3次命中时，可以给出排名较高的“优先试用值”。候选接近、波动较大或阶段间胜者变动时仍提供试用起点，但明确标注低把握，不把它写成已证实的最优值。候选范围保留在展开详情内。没有实际比较时，只能显示已测起点。</p><h3>输入与跟随路线</h3><p>请求不受系统加速影响的原始鼠标输入；浏览器未确认、帧间隔持续异常、测量距离异常时不输出可照填的建议。103°基准水平视野、16:9画面；其他比例保留黑边。采用约0.07°/count的社区常用不开镜换算系数，尚未在你的设备上完成游戏内转角验证。</p><p>橙球使用固定种子生成、速度受限的平滑变向路线；同区组分配相同路线难度，不是每次毫无约束地乱跑。最终验证使用新的种子。跟随开始半秒不计分。网页不模拟后坐力、急停、ADS、网络或实战判断。</p><h3>距离校准与记录</h3><p>10cm水平移动重复3次，用于核对网页有效位移及一致性。它不能区分传感器DPI偏差与浏览器缩放，不会擅自修正游戏设置。换鼠标、浏览器或输入条件后应清除旧校准再测。</p><p>全部计算在浏览器内完成，不上传鼠标轨迹。逐次概要与结果保存在当前浏览器；完整输入轨迹仅在当前目标分析时短暂使用，不永久保存。可以导出JSON或删除记录。旧版报告保留，旧版与新版分数不能直接比较。</p><h3>公开参考</h3><ul><li><a href="https://github.com/umut-hope/Aim-Tune" target="_blank" rel="noopener">Aim-Tune：网页流程与范围比较思路</a></li><li><a href="https://github.com/izadoesdev/sensfinder" target="_blank" rel="noopener">SensFinder：首次动作校准与性能最优的区分</a></li><li><a href="https://valtrainer.github.io/valorant-sensitivity-finder.html" target="_blank" rel="noopener">ValTrainer：交叉盲测与最终验证</a></li><li><a href="https://research.nvidia.com/index.php/publication/2023-07_mouse-sensitivity-first-person-targeting-tasks" target="_blank" rel="noopener">第一人称鼠标灵敏度研究</a></li></ul><p>本版独立实现上述一般方法，没有复制未确认授权的项目源码。参考资料不构成对本产品算法准确性的验证。</p>`;$('info-dialog').showModal();
+ $('info-content').innerHTML=`<div class="eyebrow">METHOD / EXPERIMENTAL 2.5</div><h2>让建议有依据，也让限制看得见。</h2><p>准点是实验性的个人设置比较工具，尚未完成独立真人验证。它给出的是当前设备、状态与任务下的建议，不承诺唯一最优值或实战提升。</p><details><summary>旧版快速测定说明</summary><h3>首次动作估计与短验证</h3><p>20秒适应、80秒点击采样、20秒跟随观察，最后60秒比较测试起点与模型候选。没有原设置时，程序以约40cm/360°作为统一测试起点，这不是对个人的推荐。</p><p>记录全部命中、打空与超时。对每次动作寻找首次快速移动结束的位置，将它沿目标方向的投影与所需距离做鲁棒回归，估计系统性过冲或欠冲。模型候选约等于测试起点÷校准增益，单次调整限制在起点的70%–140%。这估计的是当前动作习惯，不是性能最优的证明。</p><p>模型至少需要18条可解析的首次动作、4种方向，并检查离散程度与前后段漂移。以上是工程阈值，未经人群校准。如果模型无法可靠解析，或模型候选与起点过于接近，剩余60秒自动改为低、中、高三候选各测两次，直接比较实际表现，不重复同一个起点伪装成对比。跟随滞后不直接用于反推灵敏度，避免把反应延迟误当成输入增益。</p><p>可靠且有明显调整方向时，起点与模型候选按A–B–B–A或B–A–A–B排列，每段15秒，由空格启动，第一枪正常计分。改用实际比较时，测试约为起点的0.8倍、1倍、1.25倍，每组两段各10秒，空格启动后直接计分；前后顺序对称，同区组共用目标序列。数值在测试中隐藏。</p></details><h3>24分钟：粗筛、细测、独立验证</h3><p>围绕约20–80cm/360°的5个起点交叉粗筛10分钟，休息1分钟。再用3档交叉细测6分钟，休息1分钟。最后用新目标交叉验证3档，共6分钟。细测保留粗筛第一、前两档的几何中点，以及根据粗筛第一档的首次动作轨迹估计的候选。轨迹档与中点相差不到4%时，用粗筛第二替换中点。轨迹样本不足、不够稳定或调整不到4%时，细测前两档和中点。</p><p>最终验证保留细测第一，通常同时比较第二和一个挑战档。挑战档优先用与前两档有区别的轨迹推算值，其次用几何中点。替换第二档的门槛取4分与前两档最大波动的两倍中的较大值。第一的领先超过门槛，且中点和轨迹档有足够区别时，就同时验证这两个新档位。两者相差不到4%时保留细测第二。</p><p>三个阶段每档各测两段，每段60秒。每段包含23秒小目标、23秒大幅度切换和14秒跟随。每区段先显示准备卡，按空格才开始出球、计时和判定。区段间等待不计入时长；无需手动改设置。深入验证按空格即开始正式粗筛。暂停与卡顿时间另计。</p><h3>20分钟常用灵敏度微调</h3><p>填写 DPI 和常用灵敏度。初筛比较原档与上下约10%，三阶段各测3档，各打两段60秒，中间各休息1分钟。细测保留原档和初筛表现最好的非原档，第三档用初筛胜者的可靠轨迹推算，或用两档几何中点。接近已有候选的档位会被跳过。</p><p>如果原档两轮都没排第一，且细测落后超过4分与两档最大波动两倍中的较大值，可把最终验证名额让给区别足够的新候选。最终验证使用新目标。没有直接比较支持调整时，建议继续用原档。</p><h3>计分同时考虑快与准</h3><p>每个目标只射击一次，打空也结束，约2秒不射击记超时。完成后直接换球，不设人工等待，也不逐枪重置视角；新的球相对于当前准星生成，在房间边界处向内安排。有效命中吞吐=命中数÷实际点击任务时间，任务命中率=命中数÷完整目标机会数（含超时）。比较分=100×(1−exp(−每秒命中/1.5))×√任务命中率。该曲线是可审计的初版启发式，未经科学验证。</p><p>跟随按准星在球内的时间占比与平均角度误差分别展示，不再直接用固定45/40/15权重混合成总分。最后优先比较同难度点击任务，并明确展示跟随变化。成功命中用时不是纯反应时间。</p><p>最终排序只依据最后验证阶段，各区段分数取中位数。波动以1.4826×MAD估计；差距未超过较大者（3分或两组波动）则视为接近。这是产品规则，不是显著性检验或“最佳值的置信区间”。至少两组候选各有两段、8次完整目标机会及3次命中时，可以给出排名较高的“优先试用值”。候选接近、波动较大或阶段间胜者变动时仍提供试用起点，但明确标注低把握，不把它写成已证实的最优值。候选范围保留在展开详情内。没有实际比较时，只能显示已测起点。</p><h3>输入与跟随路线</h3><p>请求不受系统加速影响的原始鼠标输入；浏览器未确认、帧间隔持续异常、测量距离异常时不输出可照填的建议。103°基准水平视野、16:9画面；其他比例保留黑边。采用约0.07°/count的社区常用不开镜换算系数，尚未在你的设备上完成游戏内转角验证。</p><p>橙球使用固定种子生成、速度受限的平滑变向路线；同区组分配相同路线难度，不是每次毫无约束地乱跑。最终验证使用新的种子。跟随开始半秒不计分。网页不模拟后坐力、急停、ADS、网络或实战判断。</p><h3>距离校准与记录</h3><p>10cm水平移动重复3次，用于核对网页有效位移及一致性。它不能区分传感器DPI偏差与浏览器缩放，不会擅自修正游戏设置。换鼠标、浏览器或输入条件后应清除旧校准再测。</p><p>全部计算在浏览器内完成，不上传鼠标轨迹。逐次概要与结果保存在当前浏览器；完整输入轨迹仅在当前目标分析时短暂使用，不永久保存。可以导出JSON或删除记录。旧版报告保留，旧版与新版分数不能直接比较。</p><h3>公开参考</h3><ul><li><a href="https://github.com/umut-hope/Aim-Tune" target="_blank" rel="noopener">Aim-Tune：网页流程与范围比较思路</a></li><li><a href="https://github.com/izadoesdev/sensfinder" target="_blank" rel="noopener">SensFinder：首次动作校准与性能最优的区分</a></li><li><a href="https://valtrainer.github.io/valorant-sensitivity-finder.html" target="_blank" rel="noopener">ValTrainer：交叉盲测与最终验证</a></li><li><a href="https://research.nvidia.com/index.php/publication/2023-07_mouse-sensitivity-first-person-targeting-tasks" target="_blank" rel="noopener">第一人称鼠标灵敏度研究</a></li></ul><p>本版独立实现上述一般方法，没有复制未确认授权的项目源码。参考资料不构成对本产品算法准确性的验证。</p>`;$('info-dialog').showModal();
 }
 $('method-btn').onclick=method;$('home-method').onclick=method;$('footer-method').onclick=method;
-function saveSession(){if(active)write(sessionKey(active.config.duration),active);}
-function overlay(title,desc,label,action,kicker='GET READY',chooseDisplay=false){const o=$('arena-overlay');o.hidden=false;o.dataset.chooseDisplay=String(chooseDisplay);$('overlay-title').textContent=title;$('overlay-desc').textContent=desc;$('overlay-kicker').textContent=kicker;$('overlay-action').textContent=label;$('overlay-action').disabled=false;$('overlay-action').onclick=action;}
+function saveSession(){
+ if(!active)return;
+ active.saveFailed=!write(sessionKey(active.config.duration),active);
+ storageNotice();
+}
+function storageNotice(){
+ $('overlay-exit').textContent=active.saveFailed?'返回首页（进度未保存）':'保存进度，返回首页';
+ const warning=$('segment-warning');
+ warning.textContent=[active.saveFailed?'浏览器保存失败，刷新或离开可能丢失进度。':'',
+  active.retries>=2?'本段已多次中断或启动失败，请检查窗口焦点和鼠标权限，可复制诊断信息反馈。':''].filter(Boolean).join('\n');
+ warning.hidden=!warning.textContent;
+}
+function segmentInfo(){
+ const seg=active.plan[active.index];
+ if(!seg||seg.phase==='rest')return null;
+ const count=active.plan.filter(s=>s.phase===seg.phase).length;
+ const done=active.records.filter(s=>s.phase===seg.phase).length;
+ return {seg,count,done,title:phaseNames[seg.phase]+' · 第 '+(done+1)+'/'+count+' 段'};
+}
+function showProgress(){
+ const info=segmentInfo();
+ $('segment-info').hidden=!info;
+ $('status-details').hidden=true;
+ $('copy-status').textContent='复制诊断信息';
+ storageNotice();
+ if(!info)return;
+ const {seg,count,done,title}=info;
+ $('segment-meter').max=count;
+ $('segment-meter').value=done;
+ $('segment-label').textContent=title+' · 已完成 '+Math.floor(done/count*100)+'% · 本段剩余 '+clock(seg.duration-(run?.elapsed||0))+' · 总剩余 '+clock(P.durationSeconds(active.config.duration,active)-elapsedTotal());
+}
+$('copy-status').onclick=async()=>{
+ const ua=typeof navigator==='undefined'?'':navigator.userAgent||'';
+ const detail=['准点测试诊断信息',ua.match(/Edg\/\d+|Firefox\/\d+/)?.[0]||ua.match(/Chrome\/\d+|Version\/\d+/)?.[0]||'未知浏览器',
+ durationName(active.config.duration),segmentInfo()?.title||'休息或结算',
+ '已完成测试段 '+active.records.filter(r=>r.phase!=='rest').length+' · 本段有效秒数 '+Math.floor(run?.elapsed||0),
+ '暂停 '+active.pauses+' · 卡顿 '+(active.stalls||0)+' · 本段中断或失败 '+(active.retries||0),
+ '鼠标捕获 '+(document.pointerLockElement?'已捕获':'未捕获')+' · 最近存档 '+(active.saveFailed?'失败':'成功'),
+ '最近异常 '+(active.lastIssue||'无')].join('\n');
+ try{await navigator.clipboard.writeText(detail);$('copy-status').textContent='已复制';}
+ catch{$('status-details').textContent=detail;$('status-details').hidden=false;$('copy-status').textContent='请手动复制下方信息';}
+};
+function interrupt(reason){
+ active.lastIssue=reason;
+ active.retries=(active.retries||0)+1;
+}
+function checkProgress(session){
+ const {records,plan,config}=session;
+ if(records.length>plan.length||records.some((rec,i)=>['phase','duration','sens','seed'].some(k=>rec[k]!==plan[i][k])))throw Error('已完成记录与测试计划不一致');
+ session.index=records.length;
+ if(!['deep','tune'].includes(config.duration))return;
+ const expected=config.duration==='deep'?10:6;
+ const stages=plan.filter(s=>s.phase!=='warm');
+ if(stages.filter(s=>s.phase==='coarse').length!==expected||stages.slice(0,expected).some(s=>s.phase!=='coarse')||stages[expected]?.phase!=='rest')throw Error('粗筛计划异常');
+}
+function commitSegment(){
+ try{
+  checkProgress(active);
+  if(run.position!==active.index)throw Error('区段编号不匹配');
+  const next={...active,records:[...active.records,run.record],plan:[...active.plan],index:active.index+1,retries:0};
+  P.advance(next);
+  if(next.index!==run.position+1||next.records.length!==next.index)throw Error('区段未正常推进');
+  if(run.seg.phase==='rest'&&!['fine','validate'].includes(next.plan[next.index]?.phase))throw Error('休息后的测试计划异常');
+  checkProgress(next);
+  active=next;run=null;if(active.index<active.plan.length)saveSession();return true;
+ }catch(e){
+  run=null;release();active.lastIssue=e.message;
+  overlay('进度异常，已停止测试',e.message+'。请复制诊断信息反馈。','无法安全继续',()=>{},'CHECK');
+  $('overlay-action').disabled=true;
+  $('overlay-exit').textContent='返回首页';
+  return false;
+ }
+}
+function discardInterruptedTarget(){
+ if(run.trial){run.trial=null;range.targets=[];run.nextAt=run.elapsed;}
+}
+function pause(reason){
+ if(!run||run.paused||run.waiting||run.seg.phase==='rest')return;
+ run.paused=true;active.pauses++;interrupt(reason);discardInterruptedTarget();saveSession();release();
+ const quick=active.config.duration==='quick';
+ overlay('已暂停',reason+(quick?' 当前段将重测。':' 本页继续可接着打，离开或刷新后从本段开头继续。'),quick?'按空格重测当前段':'按空格继续本段',()=>acquireAndBegin(),'PAUSED');
+}
+function frameGap(dt){
+ active.stalls=(active.stalls||0)+1;
+ run.record.slowFrames++;run.record.frames++;
+ const reason='画面卡顿 '+Math.round(dt*1000)+' 毫秒。';
+ active.lastIssue=reason;
+ run.gapBurst=(run.gapBurst||0)+1;
+ if(run.gapBurst>=5)return pause('连续卡顿，计时无法正常推进。请关闭高负载程序后继续。');
+ if(dt>1||active.config.duration==='quick')return pause(reason);
+ discardInterruptedTarget();
+ if(run.kind!=='track')spawn(run.kind);
+ if(active.stalls===3)stage('检测到多次卡顿','已跳过卡顿时间，建议关闭高负载程序。');
+}
+function overlay(title,desc,label,action,kicker='GET READY',chooseDisplay=false){showProgress();const o=$('arena-overlay');o.hidden=false;o.dataset.chooseDisplay=String(chooseDisplay);$('overlay-title').textContent=title;$('overlay-desc').textContent=desc;$('overlay-kicker').textContent=kicker;$('overlay-action').textContent=label;$('overlay-action').disabled=false;$('overlay-action').onclick=action;}
 const fullscreenButton=$('arena-fullscreen');
 const isArenaFullscreen=()=>document.fullscreenElement===document.documentElement;
 const supportsArenaFullscreen=()=>document.fullscreenEnabled&&typeof document.documentElement.requestFullscreen==='function';
@@ -198,10 +291,27 @@ $('prepare-start').onclick=event=>{
    openCalibration();
    return;
   }
-  const session=pendingResume?read(sessionKey(cfg.duration),null):P.create({...cfg,crosshairCode:savedCrosshair?.code},crypto.getRandomValues(new Uint32Array(1))[0],crypto.randomUUID(),new Date().toISOString());
-  if(!session)throw Error('未找到可继续的测试，请重新开始。');
-  if(pendingResume&&(cfg.dpi!==session.config.dpi||cfg.mode!==session.config.mode))throw Error('继续测试需要与原来相同的DPI和测试模式；更换设置请开始新测试。');
-  active=session;
+  if(pendingResume){
+   const session=read(sessionKey(cfg.duration),null);
+   if(!session)throw Error('未找到可继续的测试，请重新开始。');
+   if(cfg.dpi!==session.config.dpi||cfg.mode!==session.config.mode)throw Error('继续测试需要与原来相同的DPI和测试模式；更换设置请开始新测试。');
+   enterArena(session);
+   return;
+  }
+  const start=$('prepare-start');
+  start.disabled=true;
+  return window.ZhundianAccess.start({...cfg,crosshairCode:savedCrosshair?.code},session=>{
+   if(view==='prepare'&&!pendingResume)enterArena(session);
+  },showStartError)?.finally(()=>{start.disabled=false;});
+ }catch(error){showStartError(error);}
+};
+function showStartError(error){
+ if(view!=='prepare')return;
+ $('prepare-error').textContent=error.message;
+ $('prepare-error').hidden=false;
+}
+function enterArena(session){
+  checkProgress(session);if(session.index>=session.plan.length)throw Error('存档已结束，请查看测试记录。');active=session;
   $('arena').hidden=false;
   range?.destroy?.();
   range=window.makeRange('game',active.config.mode,false,C.parse(active.config.crosshairCode));
@@ -216,26 +326,24 @@ $('prepare-start').onclick=event=>{
    overlay('要全屏测试吗？','建议全屏。选择显示方式后，再按空格开始计时。','窗口模式继续',showArenaReady,'GET READY',true);
    $('overlay-action').focus({preventScroll:true});
   }else showArenaReady();
- }
- catch(e){$('prepare-error').textContent=e.message;$('prepare-error').hidden=false;}
-};
+}
 const phaseNames={warm:'独立练习 · 不计成绩',sample:'正式瞄准采样',observe:'橙球跟随',coarse:'候选粗筛',fine:'细致比较',verify:'候选验证',validate:'独立验证'};
 function waitForSegment(){run.waiting=true;range.targets=[];$('shot-feedback').style.opacity='0';feedbackUntil=0;
  const seg=run.seg,task=P.kindAt(seg,0)==='track'?'准星跟住橙球，不需要点击。':'左键点击目标，每球一次，兼顾速度与准确度。';
- const description=`本段${seg.duration}秒。${task} 按空格后才出球并开始计时；等待期间不判命中。`;
+ const description=`${task} 按空格后才出球并开始计时；等待期间不判命中。`;
  overlay(phaseNames[seg.phase]||'下一段准备好了',description,'按空格开始本段',()=>acquireAndBegin(),'READY / SPACE');updateHud();
 }
 async function acquireAndBegin(){
- if(capturePending||!active)return;capturePending=true;$('overlay-action').disabled=true;
+ if(capturePending||!active)return;const session=active;capturePending=true;$('overlay-action').disabled=true;
  try{if(settings.sound){try{audio??=new(window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();}catch{}}
- if(document.pointerLockElement!==$('game')){const confirmed=await capture();active.input.raw=active.input.raw&&confirmed;if(!confirmed)toast('当前为兼容输入：可体验，但不会生成可照填的游戏设置。');}
+ if(document.pointerLockElement!==$('game')){const confirmed=await capture();if(active!==session){release();return;}active.input.raw=active.input.raw&&confirmed;if(!confirmed)toast('当前为兼容输入：可体验，但不会生成可照填的游戏设置。');}
  saveSession();$('arena-overlay').hidden=true;lastFrame=performance.now();
- if(run?.waiting){run.waiting=false;setKind(P.kindAt(run.seg,run.elapsed));if(run.kind!=='track'&&!run.trial)spawn(run.kind);stage(phaseNames[run.seg.phase]||'本段开始','已开始计时，第一枪即正常判定。');hudAt=0;updateHud();}else beginSegment(true);
- }catch(e){toast(e.message);}finally{capturePending=false;$('overlay-action').disabled=run?.seg.phase==='rest'&&run.elapsed<run.seg.duration;}
+ if(run?.waiting||run?.paused&&active.config.duration!=='quick'){run.gapBurst=0;run.paused=false;run.waiting=false;setKind(P.kindAt(run.seg,run.elapsed));if(run.kind!=='track'&&!run.trial)spawn(run.kind);stage(phaseNames[run.seg.phase]||'本段开始','已开始计时，第一枪即正常判定。');hudAt=0;updateHud();}else beginSegment(true);
+ }catch(e){if(active===session){interrupt(e.message);saveSession();overlay('本段未启动',e.message,'点击重试',()=>acquireAndBegin(),'RETRY');}}finally{capturePending=false;$('overlay-action').disabled=run?.seg.phase==='rest'&&run.elapsed<run.seg.duration;}
 }
 function beginSegment(startNow=false){
  const planned=active.plan[active.index];if(!planned){finish();return;}const seg={...planned,adapt:0};range.reset();hudAt=0;range.sens=seg.sens;range.mode=active.config.mode;
- run={seg,elapsed:0,kind:'',kindAge:0,random:P.rng(seg.seed),index:0,trial:null,nextAt:0,lastClick:-1,paused:false,waiting:false,record:{phase:seg.phase,sens:seg.sens,block:seg.block??0,seed:seg.seed,duration:seg.duration,trials:[],microSeconds:0,flickSeconds:0,trackTime:0,onTime:0,trackError:0,frames:0,slowFrames:0},restStarted:performance.now()};
+ run={seg,position:active.index,elapsed:0,kind:'',kindAge:0,random:P.rng(seg.seed),index:0,trial:null,nextAt:0,lastClick:-1,paused:false,waiting:false,record:{phase:seg.phase,sens:seg.sens,block:seg.block??0,seed:seg.seed,duration:seg.duration,trials:[],microSeconds:0,flickSeconds:0,trackTime:0,onTime:0,trackError:0,frames:0,slowFrames:0},restStarted:performance.now()};
  if(active.randomRedTargets&&seg.phase!=='rest'){
   run.redTargets={micro:P.redTargetSampler(seg.seed,seg.sens,'micro'),flick:P.redTargetSampler(seg.seed,seg.sens,'flick')};
  }
@@ -271,7 +379,7 @@ function endTrial(timeout=false,censored=false){const t=run?.trial;if(!t)return;
 }
 function setKind(kind){if(run.kind===kind)return;if(run.trial)endTrial(true,true);run.kind=kind;run.kindAge=0;range.reset();if(kind==='track'){range.targets=[{x:0,y:1.65,z:20,r:.34,kind:'track',u:.5,v:.5}];}else run.nextAt=run.elapsed;}
 function tickSegment(dt){
- if(!run||run.paused||run.waiting)return;const seg=run.seg;if(seg.phase==='rest'){run.elapsed=Math.min(seg.duration,(performance.now()-run.restStarted)/1000);const remain=Math.ceil(seg.duration-run.elapsed);$('overlay-action').textContent=remain?`休息 ${remain} 秒`:'休息结束，按空格继续';$('overlay-action').disabled=remain>0;if(!remain)$('overlay-action').onclick=async()=>{active.records.push(run.record);active.index++;P.advance(active);run=null;saveSession();await acquireAndBegin();};updateHud();return;}
+ if(!run||run.paused||run.waiting)return;const seg=run.seg;if(seg.phase==='rest'){run.elapsed=Math.min(seg.duration,(performance.now()-run.restStarted)/1000);const remain=Math.ceil(seg.duration-run.elapsed);$('overlay-action').textContent=remain?`休息 ${remain} 秒`:'休息结束，按空格继续';$('overlay-action').disabled=remain>0;if(!remain)$('overlay-action').onclick=async()=>{if(run?.seg.phase!=='rest'||capturePending||!commitSegment())return;beginSegment();await acquireAndBegin();};updateHud();return;}
  const before=run.elapsed;run.elapsed=Math.min(seg.duration,run.elapsed+dt);run.record.frames++;if(dt>.04)run.record.slowFrames++;
  const kind=P.kindAt(seg,run.elapsed);setKind(kind);
  const scored=seg.phase!=='warm'&&run.elapsed>=seg.adapt;
@@ -279,13 +387,13 @@ function tickSegment(dt){
  else{if(!run.trial&&run.elapsed>=run.nextAt)spawn(kind);if(run.trial){sampleTrace();if(run.elapsed-run.trial.spawn>=2)endTrial(true);if(scored){if(run.trial?.kind==='micro')run.record.microSeconds+=dt;else run.record.flickSeconds+=dt;}}else if(scored)run.record.flickSeconds+=dt;}
  if(run.elapsed>=seg.duration)completeSegment();updateHud();
 }
-function completeSegment(){if(run.trial)endTrial(true,true);const record=run.record;active.records.push(record);active.index++;run=null;P.advance(active);saveSession();if(active.index>=active.plan.length){finish();return;}beginSegment();}
+function completeSegment(){if(run.trial)endTrial(true,true);if(!commitSegment())return;if(active.index>=active.plan.length){finish();return;}beginSegment();}
 function elapsedTotal(){return active.records.reduce((s,r)=>s+r.duration,0)+(run?.elapsed||0);}
-function updateHud(){if(!active)return;if(performance.now()<hudAt)return;hudAt=performance.now()+100;const total=P.durationSeconds(active.config.duration,active),remain=Math.max(0,total-elapsedTotal()),seg=run?.seg,names={warm:'独立练习 · 不计成绩',sample:'瞄准分析',observe:'移动跟随',coarse:'范围粗筛',fine:'细致比较',verify:'建议短验证',validate:'独立验证',rest:'休息'};$('hud-total').textContent=clock(remain);$('hud-stage').textContent=seg?(names[seg.phase]||'挑战')+(run.waiting?' · 按空格开始':''):'准备';$('arena-progress-fill').style.width=Math.min(100,elapsedTotal()/total*100)+'%';const valid=(run?.record.trials||[]).filter(t=>!t.adaptation&&!t.censored);$('hud-stats').textContent=run?.kind==='track'?`跟随占比 ${run.record.trackTime?Math.round(100*run.record.onTime/run.record.trackTime):0}%`:`有效射击 ${valid.filter(t=>!t.timeout).length}　命中 ${valid.filter(t=>t.hit).length}`;$('hud-instruction').textContent=run?.kind==='track'?'准星跟住橙球，不需要点击':run?.waiting?'按空格开始本段，等待时不计时':'尽量又快又准，每个目标只点一次';$('hud-phase').textContent=active.config.mode==='flat'?'平面体验 · 不换算游戏灵敏度':active.config.duration==='quick'?'记录动作 → 估计 → 短验证 → 报告':'粗筛 → 细测 → 验证 → 报告';}
-function pause(reason){if(!run||run.paused||run.waiting||run.seg.phase==='rest')return;run.paused=true;active.pauses++;saveSession();release();overlay('已暂停，进度已保留。',reason+' 当前区段会从头重测，中断数据不进入报告。','按空格重测当前段',()=>acquireAndBegin(),'PAUSED');}
+function updateHud(){if(!active)return;if(performance.now()<hudAt)return;hudAt=performance.now()+100;const total=P.durationSeconds(active.config.duration,active),remain=Math.max(0,total-elapsedTotal()),seg=run?.seg;$('hud-total').textContent=clock(remain);$('hud-stage').textContent=seg?(seg.phase==='rest'?'休息':segmentInfo()?.title+' · '+clock(seg.duration-run.elapsed))+(run.waiting?' · 按空格开始':''):'准备';$('arena-progress-fill').style.width=Math.min(100,elapsedTotal()/total*100)+'%';const valid=(run?.record.trials||[]).filter(t=>!t.adaptation&&!t.censored);$('hud-stats').textContent=run?.kind==='track'?`跟随占比 ${run.record.trackTime?Math.round(100*run.record.onTime/run.record.trackTime):0}%`:`有效射击 ${valid.filter(t=>!t.timeout).length}　命中 ${valid.filter(t=>t.hit).length}`;$('hud-instruction').textContent=run?.kind==='track'?'准星跟住橙球，不需要点击':run?.waiting?'按空格开始本段，等待时不计时':'尽量又快又准，每个目标只点一次';$('hud-phase').textContent=active.config.mode==='flat'?'平面体验 · 不换算游戏灵敏度':active.config.duration==='quick'?'记录动作 → 估计 → 短验证 → 报告':'粗筛 → 细测 → 验证 → 报告';}
+
 function leave(){run=null;release();$('arena').hidden=true;setArenaFullscreen(false);range?.destroy?.();range=null;active=null;refresh();show('home');}
 $('overlay-exit').onclick=leave;$('pause-btn').onclick=()=>pause('你暂停了挑战。');
-function finish(){run=null;release();$('arena').hidden=true;setArenaFullscreen(false);range?.destroy?.();range=null;const session={...active,finished:new Date().toISOString()};history.unshift(session);history=history.slice(0,40);write(KEY+'-history',history);localStorage.removeItem(sessionKey(session.config.duration));active=null;refresh();report(session);}
+function finish(){run=null;release();$('arena').hidden=true;setArenaFullscreen(false);range?.destroy?.();range=null;const session={...active,finished:new Date().toISOString()};history.unshift(session);history=history.slice(0,40);const stored=write(KEY+'-history',history);if(stored)try{localStorage.removeItem(sessionKey(session.config.duration));}catch{}active=null;refresh();report(session);if(!stored)$('report').insertAdjacentHTML('afterbegin','<p role="alert">报告未保存，请在离开前截图。</p>');}
 window.addEventListener('blur',()=>pause('窗口失去焦点。'));
 window.addEventListener('resize',()=>{preview.resize();if(range){range.resize();pause(wasArenaFullscreen&&!isArenaFullscreen()?'已退出全屏。':'窗口尺寸发生变化。');}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause('页面切换到了后台。');});
@@ -299,7 +407,7 @@ document.addEventListener('pointerlockchange',()=>{
  if(purpose==='cal'&&calCapture){calCapture=null;purpose=null;$('cal-message').textContent='本次已取消，请重新测量。';}
 });
 document.addEventListener('mousemove',e=>{if(purpose==='cal'&&calCapture){calCapture.x+=e.movementX;calCapture.y+=e.movementY;calCapture.total+=Math.hypot(e.movementX,e.movementY);return;}if(purpose==='game'&&run&&!run.paused&&!run.waiting&&document.pointerLockElement){range.move(e.movementX,e.movementY);sampleTrace();}});
-document.addEventListener('mousedown',e=>{if(e.button!==0)return;if(purpose==='cal'&&calCapture&&performance.now()>calGuard){endCal();return;}if(!run||run.paused||run.waiting||!document.pointerLockElement||purpose!=='game'||!run.trial||run.elapsed<run.seg.adapt)return;if(run.elapsed-run.lastClick<.06)return;run.lastClick=run.elapsed;endTrial(false);});
+document.addEventListener('mousedown',e=>{if(e.button!==0)return;if(purpose==='cal'&&calCapture&&performance.now()>calGuard){endCal();return;}if(!run||run.paused||run.waiting||!document.pointerLockElement||purpose!=='game'||!run.trial||run.elapsed<run.seg.adapt)return;if(performance.now()-lastFrame>250||run.elapsed-run.lastClick<.06)return;run.lastClick=run.elapsed;endTrial(false);});
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!$('arena').hidden&&isArenaFullscreen()){
   e.preventDefault();
@@ -316,7 +424,7 @@ function report(session){
  if(flat){title='这次，先看清平面控制。';value='平面体验结果';reason='平面光标与游戏视角不是同一种操作模型，因此不把这些倍率换算成无畏契约灵敏度。';}
  else if(!a.raw){title='输入条件还需要确认。';value='暂不生成设置建议';reason='浏览器没有确认未加速原始输入。为了避免错误换算，这次只展示操作数据。请用电脑Chrome或Edge复测。';}
  else if(a.calBad){title='先核对鼠标移动距离。';value='请重新校准';reason=calibrationMessage(c.cal);}
- else if(a.lag){title='这次画面不够稳定。';value='建议关闭高负载后复测';reason='较多计分帧的间隔超过40ms，可能影响操作。中断区段已重测，但持续卡顿仍让结果不够可靠。';}
+ else if(a.lag){title='这次画面不够稳定。';value='建议关闭高负载后复测';reason='较多计分帧的间隔超过40ms，可能影响操作。持续卡顿会影响结果可靠性。';}
  else if(reference){title='已测设置保留，比较还未完成。';value=fmt(a.preferred);reason='这份旧报告只实际测试了同一个设置。旧版在轨迹模型不稳定后，重复使用了测试起点，未比较其他候选，这是程序问题。此数值是已测起点，不能当作个人最佳；可以开始深入验证，用新的目标比较多个候选。';}
  else if(!a.enough){title='还需要更多有效动作。';value='暂不锁定推荐值';reason=deep?'最后验证的有效命中或目标机会数不足。先熟悉任务，再重新完成挑战。':'可比较候选的有效命中或完整目标机会不足。新版会在轨迹不稳定时继续实测多个候选；本次有效操作仍不足时不会编造推荐。';}
  else if(point){title=a.single?'找到一组值得先试的设置。':'先从这个数值试起。';value=fmt(a.preferred);reason=deep?'这组在新的验证序列里取得较好的点击表现。它仍只是当前任务下的建议，进入游戏后还需观察转身、微调和舒适度。':session.verificationMode==='performance'?'首次动作估计不稳定后，系统自动比较了不同灵敏度。这组在短时实际比较中表现较好，先作为游戏试用起点。':'轨迹候选经过实际对比获得了一些支持。把它作为尝试起点，不代表已经找到永久最优值。';}
@@ -333,7 +441,7 @@ function report(session){
  const model=session.model,gain=model?.gain,firstText=!model?tune?'轨迹用于挑选候选，建议依据实际比较':deep?'深入验证以实际候选比较为主':'没有可解析的首次动作':!model.reliable?'首次动作分布不够稳定':Math.abs(gain-1)<.06?'首次动作没有明显一致偏差':gain>1?'首次动作有偏远倾向':'首次动作有偏近倾向';
  const correctionText=a.corrections>.35?'回拉与补瞄修正较多':'未发现大量反复修正';const dataCount=session.records.flatMap(r=>r.trials||[]).filter(t=>!t.adaptation&&!t.censored).length;
  const facts=`${tune?`<div><span>常用灵敏度</span><b>${fmt(tune.originalSens)}</b></div>`:''}<div><span>固定 DPI</span><b>${c.dpi}</b></div><div><span>完整目标机会</span><b>${dataCount}</b></div><div><span>${point||reference?'估算 cm / 360°':'验证区段'}</span><b>${point||reference?P.cm360(c.dpi,displayed,c.cal?.raw?c.cal.countsPerCm:null).toFixed(1):session.records.filter(r=>r.phase===(deep?'validate':'verify')).length}</b></div>`;
- $('report').innerHTML=`<div class="report-top"><button id="report-back" class="text-link">← 返回首页</button><span>${when(session.finished)} · ${sessionLabel(session)} · ${flat?'平面体验':'第一人称'}</span></div><div class="report-heading"><div class="eyebrow" style="justify-content:center">YOUR AIM / YOUR SESSION</div><h1>${title}</h1><p>${tune?'围绕常用灵敏度的三阶段比较':deep?'更多样本，交叉比较与独立验证':'快速测定完成 · 轨迹估计与短验证'}</p></div><div class="report-grid"><section class="recommend-panel"><span class="quality-label">${flat?'独立体验':keepOriginal?'保留常用设置':adjusting?'微调候选':reference?'旧版已测起点 · 尚未比较':!can?'数据条件不足':a.single?'候选比较有初步支持':'低把握 · 先试用再复核'}</span><h2>${keepOriginal?'建议保留值':reference?'旧版已测设置':point?'优先试用值':'这次结果'}</h2><div class="${point||reference?'result-number':'result-text'}">${value}</div><h3>${reference?'此值不是个人推荐':point?'无畏契约 · 基础灵敏度':flat?'不输出游戏设置':can?'以上是已测候选，不代表中间值都已验证':'先解决数据条件，再决定怎么调'}</h3><p>${keepOriginal?'保持当前 DPI 和游戏内的常用灵敏度。':point?'保持当前DPI，在游戏的鼠标基础瞄准灵敏度中填写。':'不把排名略高误写成唯一最佳。'}</p><div class="result-facts">${facts}</div>${point||reference?`<button class="primary" id="copy-value">${keepOriginal?'复制原档':reference?'复制已测值':'复制试用值'} ↗</button>`:''}</section><section class="insights"><article class="insight"><span class="insight-icon">⌖</span><div><h3>首次落点</h3><p>${firstText}${model?.reliable?` · 增益估计 ${model.gain.toFixed(2)}`:''}</p></div></article><article class="insight"><span class="insight-icon">⇄</span><div><h3>修正动作</h3><p>${correctionText}。这只是操作线索，不单独归因于灵敏度。</p></div></article><article class="insight"><span class="insight-icon">◉</span><div><h3>跟随表现</h3><p>${a.tracking===null?'跟随数据不足':`计分时间内，准星约 ${Math.round(a.tracking*100)}% 的时间处在目标内`}。跟随滞后不直接当作灵敏度偏低。</p></div></article></section></div><div class="report-explanation"><h3>${keepOriginal?'为什么建议保留原档':reference?'为什么旧版未能完成推荐':point?'为什么建议先试这个值':'为什么本次数据不足'}</h3><p>${reason}${a.edge?' 本次候选靠近细测范围边缘，范围外仍可能存在合适设置。':''}</p></div><details class="comparison"><summary>查看比较依据与计算说明</summary><h3>最终验证阶段</h3>${near.length>1?`<p>表现接近的已测候选：${near.map(fmt).join(' / ')}${tune?'。':'；先试用上方数值，差异尚不明确。'}</p>`:''}${a.final.length?table(a.final,tune?.originalSens):'<p>未形成可比较数据。</p>'}${deep?`<h3>细测阶段</h3>${table(a.fine,tune?.originalSens)}<h3>粗筛阶段</h3>${table(a.coarse,tune?.originalSens)}`:''}<p>比较分同时考虑每秒有效命中与完整目标机会的命中率；打空和超时不会从准确度分母中消失。成功命中用时为中位数，不是纯反应时间。“±”是各区段分数的稳健波动估计，不是最优灵敏度的置信区间。</p>${model?`<p>首次动作模型：解析 ${model.count} 条动作、${model.directions} 种方向；增益 ${model.gain.toFixed(3)}，离散程度 ${model.spread.toFixed(3)}，前后段漂移 ${model.drift.toFixed(3)}。${model.limited?'模型调整触及幅度限制，建议深入验证。':''}</p>`:''}<p>输入：${a.raw?'已请求并确认原始模式':'原始模式未确认'}；距离校准：${c.cal?'已做物理距离检查':'未做，物理转角按填写DPI估算'}。${session.pauses?`暂停 ${session.pauses} 次，中断区段重测。`:''}</p><button id="report-method" class="text-link">完整方法、阈值与参考资料 ↗</button></details><div class="report-actions"><div><h3>${deep?'换一天再测，检查是否能重复':'想进一步确认？'}</h3><p>实验性推荐，尚未经过独立真人验证，不保证实战提升。</p></div><button class="${deep?'outline':'primary'}" id="report-next">${tune?'再做一次常用灵敏度微调':reference?'开始深入验证':deep?'再做一次深入验证':'24分钟，深入验证'} ↗</button><button class="secondary" id="share-report">分享报告</button><button class="text-link" id="export-report">导出完整数据</button></div>`;
+ $('report').innerHTML=`<div class="report-top"><button id="report-back" class="text-link">← 返回首页</button><span>${when(session.finished)} · ${sessionLabel(session)} · ${flat?'平面体验':'第一人称'}</span></div><div class="report-heading"><div class="eyebrow" style="justify-content:center">YOUR AIM / YOUR SESSION</div><h1>${title}</h1><p>${tune?'围绕常用灵敏度的三阶段比较':deep?'更多样本，交叉比较与独立验证':'快速测定完成 · 轨迹估计与短验证'}</p></div><div class="report-grid"><section class="recommend-panel"><span class="quality-label">${flat?'独立体验':keepOriginal?'保留常用设置':adjusting?'微调候选':reference?'旧版已测起点 · 尚未比较':!can?'数据条件不足':a.single?'候选比较有初步支持':'低把握 · 先试用再复核'}</span><h2>${keepOriginal?'建议保留值':reference?'旧版已测设置':point?'优先试用值':'这次结果'}</h2><div class="${point||reference?'result-number':'result-text'}">${value}</div><h3>${reference?'此值不是个人推荐':point?'无畏契约 · 基础灵敏度':flat?'不输出游戏设置':can?'以上是已测候选，不代表中间值都已验证':'先解决数据条件，再决定怎么调'}</h3><p>${keepOriginal?'保持当前 DPI 和游戏内的常用灵敏度。':point?'保持当前DPI，在游戏的鼠标基础瞄准灵敏度中填写。':'不把排名略高误写成唯一最佳。'}</p><div class="result-facts">${facts}</div>${point||reference?`<button class="primary" id="copy-value">${keepOriginal?'复制原档':reference?'复制已测值':'复制试用值'} ↗</button>`:''}</section><section class="insights"><article class="insight"><span class="insight-icon">⌖</span><div><h3>首次落点</h3><p>${firstText}${model?.reliable?` · 增益估计 ${model.gain.toFixed(2)}`:''}</p></div></article><article class="insight"><span class="insight-icon">⇄</span><div><h3>修正动作</h3><p>${correctionText}。这只是操作线索，不单独归因于灵敏度。</p></div></article><article class="insight"><span class="insight-icon">◉</span><div><h3>跟随表现</h3><p>${a.tracking===null?'跟随数据不足':`计分时间内，准星约 ${Math.round(a.tracking*100)}% 的时间处在目标内`}。跟随滞后不直接当作灵敏度偏低。</p></div></article></section></div><div class="report-explanation"><h3>${keepOriginal?'为什么建议保留原档':reference?'为什么旧版未能完成推荐':point?'为什么建议先试这个值':'为什么本次数据不足'}</h3><p>${reason}${a.edge?' 本次候选靠近细测范围边缘，范围外仍可能存在合适设置。':''}</p></div><details class="comparison"><summary>查看比较依据与计算说明</summary><h3>最终验证阶段</h3>${near.length>1?`<p>表现接近的已测候选：${near.map(fmt).join(' / ')}${tune?'。':'；先试用上方数值，差异尚不明确。'}</p>`:''}${a.final.length?table(a.final,tune?.originalSens):'<p>未形成可比较数据。</p>'}${deep?`<h3>细测阶段</h3>${table(a.fine,tune?.originalSens)}<h3>粗筛阶段</h3>${table(a.coarse,tune?.originalSens)}`:''}<p>比较分同时考虑每秒有效命中与完整目标机会的命中率；打空和超时不会从准确度分母中消失。成功命中用时为中位数，不是纯反应时间。“±”是各区段分数的稳健波动估计，不是最优灵敏度的置信区间。</p>${model?`<p>首次动作模型：解析 ${model.count} 条动作、${model.directions} 种方向；增益 ${model.gain.toFixed(3)}，离散程度 ${model.spread.toFixed(3)}，前后段漂移 ${model.drift.toFixed(3)}。${model.limited?'模型调整触及幅度限制，建议深入验证。':''}</p>`:''}<p>输入：${a.raw?'已请求并确认原始模式':'原始模式未确认'}；距离校准：${c.cal?'已做物理距离检查':'未做，物理转角按填写DPI估算'}。${session.pauses?`暂停 ${session.pauses} 次。`:''}</p><button id="report-method" class="text-link">完整方法、阈值与参考资料 ↗</button></details><div class="report-actions"><div><h3>${deep?'换一天再测，检查是否能重复':'想进一步确认？'}</h3><p>实验性推荐，尚未经过独立真人验证，不保证实战提升。</p></div><button class="${deep?'outline':'primary'}" id="report-next">${tune?'再做一次常用灵敏度微调':reference?'开始深入验证':deep?'再做一次深入验证':'24分钟，深入验证'} ↗</button><button class="secondary" id="share-report">分享报告</button><button class="text-link" id="export-report">导出完整数据</button></div>`;
  show('report');$('report-back').onclick=()=>show('home');$('report-next').onclick=()=>{settings={...c};prepare(tune?'tune':'deep',false,tune?.originalSens);};$('report-method').onclick=method;$('export-report').onclick=()=>download(session);$('share-report').onclick=()=>share(session,a);if($('copy-value'))$('copy-value').onclick=()=>copy(fmt(displayed),keepOriginal?'已复制原档，请保持当前 DPI。':reference?'已复制旧版已测起点；它不是个人推荐。':'已复制试用值，请保持当前DPI。');
 }
 async function copy(text,message){try{await navigator.clipboard.writeText(text);toast(message||'已复制。');}catch{toast('未获得复制权限，请手动记录页面上的数值。');}}
@@ -376,7 +484,7 @@ function endCal(){const t=calCapture;calCapture=null;calGuard=performance.now()+
  renderCal();
 }
 $('cal-clear').onclick=()=>{settings.cal=null;persist();calTrials=[];refresh();renderCal();};$('cal-dialog').addEventListener('close',()=>{calCapture=null;if(purpose==='cal')release();});
-function animation(now){const dt=(now-lastFrame)/1000;lastFrame=now;if($('arena').hidden){if(view==='home'&&!document.hidden&&now-previewFrame>33){previewFrame=now;preview.yaw=Math.sin(now*.00013)*.06;preview.pitch=-.065;preview.targets=[{x:2.8,y:2.5,z:20,r:.30,kind:'flick',u:.6,v:.4}];preview.draw(now);}}else{if(run&&!run.paused&&!run.waiting){if(run.seg.phase==='rest')tickSegment(dt);else if(document.pointerLockElement&&$('arena-overlay').hidden){if(dt>.25)pause('检测到明显卡顿。');else{tickSegment(Math.max(0,dt));frameDeltas.push(dt);if(frameDeltas.length>60)frameDeltas.shift();}}}range?.draw(now);}if(feedbackUntil&&now>=feedbackUntil){$('shot-feedback').style.opacity='0';feedbackUntil=0;}if(now>stageUntil)$('stage-toast').classList.remove('show');requestAnimationFrame(animation);}
+function animation(now){const dt=(now-lastFrame)/1000;lastFrame=now;if($('arena').hidden){if(view==='home'&&!document.hidden&&now-previewFrame>33){previewFrame=now;preview.yaw=Math.sin(now*.00013)*.06;preview.pitch=-.065;preview.targets=[{x:2.8,y:2.5,z:20,r:.30,kind:'flick',u:.6,v:.4}];preview.draw(now);}}else{if(run&&!run.paused&&!run.waiting){if(run.seg.phase==='rest')tickSegment(dt);else if(document.pointerLockElement&&$('arena-overlay').hidden){if(dt>.25)frameGap(dt);else{run.gapBurst=0;tickSegment(Math.max(0,dt));frameDeltas.push(dt);if(frameDeltas.length>60)frameDeltas.shift();}}}range?.draw(now);}if(feedbackUntil&&now>=feedbackUntil){$('shot-feedback').style.opacity='0';feedbackUntil=0;}if(now>stageUntil)$('stage-toast').classList.remove('show');requestAnimationFrame(animation);}
 const updateNotice=$('update-notice'),updateNoticeKey=KEY+'-seen-update',updateNoticeVersion='2026-12-08';
 $('update-notice-close').onclick=()=>updateNotice.close();
 updateNotice.addEventListener('close',()=>write(updateNoticeKey,updateNoticeVersion));

@@ -1,13 +1,17 @@
 {
   "name": "zhundian-valorant-aim",
+  "main": "./worker.mjs",
   "compatibility_date": "2026-11-18",
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
   },
-  "routes": [
-    {
-      "pattern": "wa.laiborui.top",
-      "custom_domain": true
-    }
-  ]
+  "durable_objects": {
+    "bindings": [{ "name": "ACCESS_STATE", "class_name": "AccessState" }]
+  },
+  "migrations": [{ "tag": "passcode-v1", "new_sqlite_classes": ["AccessState"] }],
+  "send_email": [{ "name": "EMAIL" }],
+  "triggers": { "crons": ["0,10,30 4 * * *"] },
+  "routes": [{ "pattern": "wa.laiborui.top", "custom_domain": true }]
 }

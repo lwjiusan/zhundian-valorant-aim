@@ -80,6 +80,15 @@ function warmRoom(verts,cube){
  for(let i=-1;i<=1;i++)cube(i*.79-.18,5.3,27.91,.36,1.18,.08,mark,.78);
 }
 
+function mountReticle(canvas,crosshair){
+ const reticle=document.createElement(crosshair?'canvas':'div');
+ reticle.className=crosshair?'gl-reticle custom-reticle':'gl-reticle';
+ reticle.setAttribute('aria-hidden','true');
+ if(crosshair)C.paint(reticle,crosshair,144,144);
+ canvas.after(reticle);
+ return reticle;
+}
+window.mountReticle=mountReticle;
 class GLRange{
  constructor(canvas,preview=false,crosshair=null){this.canvas=canvas;this.preview=preview;this.gl=canvas.getContext('webgl',{antialias:true,alpha:false,powerPreference:'high-performance'});if(!this.gl)throw Error('WebGL unavailable');this.mode='fps';this.yaw=0;this.pitch=0;this.sens=.4;this.targets=[];this.flashes=[];this.cursor={x:0,y:0};const gl=this.gl;
  const vs='attribute vec3 aPos; attribute vec3 aNorm; attribute vec3 aColor; attribute float aLight; uniform mat4 uVP; uniform mat4 uModel; varying vec3 vPos; varying vec3 vNorm; varying vec3 vColor; varying float vLight; void main(){vec4 world=uModel*vec4(aPos,1.0);vPos=world.xyz;vNorm=aNorm;vColor=aColor;vLight=aLight;gl_Position=uVP*world;}';
@@ -107,11 +116,7 @@ class GLRange{
  for(let i=0;i<3;i++)cube(-1.8+i*.8,5.3,27.87,.4,1.1,.04,[.65,.27,.30],.15);
  }else warmRoom(verts,cube);
  this.room=this.buffer(verts);const sphere=[];for(let j=0;j<16;j++)for(let i=0;i<24;i++){const point=(a,b)=>{const u=a/24*Math.PI*2,v=b/16*Math.PI;return[Math.sin(v)*Math.cos(u),Math.cos(v),Math.sin(v)*Math.sin(u)];};const p=[point(i,j),point(i+1,j),point(i+1,j+1),point(i,j+1)];for(const k of [0,1,2,0,2,3])sphere.push(...p[k],...p[k],1,1,1,0);}this.sphere=this.buffer(sphere);
- this.reticle=document.createElement(crosshair?'canvas':'div');
- this.reticle.className=crosshair?'gl-reticle custom-reticle':'gl-reticle';
- this.reticle.setAttribute('aria-hidden','true');
- if(crosshair)C.paint(this.reticle,crosshair,144,144);
- canvas.after(this.reticle);this.resize();
+ this.reticle=mountReticle(canvas,crosshair);this.resize();
  }
  buffer(data){const gl=this.gl,b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return{buffer:b,count:data.length/10};}
  bind(mesh){const gl=this.gl;gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer);for(const[n,size,offset]of[['aPos',3,0],['aNorm',3,12],['aColor',3,24],['aLight',1,36]]){gl.enableVertexAttribArray(this.loc[n]);gl.vertexAttribPointer(this.loc[n],size,gl.FLOAT,false,40,offset);}}

@@ -232,13 +232,13 @@ assert.equal(C.parse('0;P;h;0;0b;0;1b;0').outline,0);
 for(const bad of ['','junk','1;P','0;P;c','0;P;c;10','0;P;0l;1.5','0;P;0a;2','0;P;u;xyz','0;P;0b;2','0;P;P'])assert.equal(C.parse(bad),null,bad);
 function harness({duration='quick',mode='fps',raw=true,miss=false,fullscreenEnabled=true,fullscreenFails=false,storage={}}={}){
  let time=0,raf,doc,paused=false,latestRange;const elements=new Map(),events=new Map(),windowEvents=new Map();
- const initial={dpi:800,duration,mode,cal:null,sound:false};
+ const initial={dpi:800,duration,mode,cal:null,sound:false,combat:false};
  const data={...storage};if(!data['zhundian-v2-settings'])data['zhundian-v2-settings']=JSON.stringify(initial);
  class El{set value(v){this._value=String(v);}get value(){return this._value;}constructor(id){this.id=id;this.hidden=['arena','report','prepare','history','prepare-error'].includes(id);this.checked=true;this.value='';this.dataset={};this.style={};this.innerHTML='';this.textContent='';this.classList={add(){},remove(){},toggle(){}};this.listeners={};}setAttribute(){}removeAttribute(){}addEventListener(k,f){(this.listeners[k]??=[]).push(f);}close(){this.open=false;(this.listeners.close||[]).forEach(f=>f());}showModal(){this.open=true;}focus(){}insertAdjacentHTML(){}click(){return this.onclick?.();}getBoundingClientRect(){return{width:1280,height:720,left:0,top:0,right:1280,bottom:720};}async requestPointerLock(options){if(options?.unadjustedMovement&&!raw){const e=Error('not supported');e.name='NotSupportedError';throw e;}doc.pointerLockElement=this;}}
  const $=id=>{if(!elements.has(id))elements.set(id,new El(id));return elements.get(id);};
  const startButtons=['quick','deep','tune'].map(start=>{const e=new El(start);e.dataset.start=start;return e;});
  const modeButtons=['fps','flat'].map(mode=>{const e=new El(mode);e.dataset.mode=mode;return e;}),durationButtons=['quick','deep'].map(duration=>{const e=new El(duration);e.dataset.duration=duration;return e;});
- doc={hidden:false,pointerLockElement:null,fullscreenEnabled,fullscreenElement:null,getElementById:$,querySelectorAll:s=>s==='[data-mode]'?modeButtons:s==='[data-duration]'?durationButtons:s==='[data-start]'?startButtons:[],addEventListener(k,f){(events.get(k)||events.set(k,[]).get(k)).push(f);},exitPointerLock(){doc.pointerLockElement=null;(events.get('pointerlockchange')||[]).forEach(f=>f());},createElement:()=>new El('anchor')};
+ doc={hidden:false,pointerLockElement:null,fullscreenEnabled,fullscreenElement:null,getElementById:$,querySelector:$,querySelectorAll:s=>s==='[data-mode]'?modeButtons:s==='[data-duration]'?durationButtons:s==='[data-start]'?startButtons:[],addEventListener(k,f){(events.get(k)||events.set(k,[]).get(k)).push(f);},exitPointerLock(){doc.pointerLockElement=null;(events.get('pointerlockchange')||[]).forEach(f=>f());},createElement:()=>new El('anchor')};
  doc.documentElement={async requestFullscreen(){
   if(fullscreenFails)throw Error('Fullscreen request denied');
   doc.fullscreenElement=this;
@@ -250,7 +250,9 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,fullscreenEnab
  };
  class TestRange{constructor(){this.mode='fps';this.sens=.42;this.targets=[];this.flashes=[];this.width=1280;this.height=720;this.f=500;this.yaw=0;this.pitch=0;this.cursor={x:640,y:360};}resize(){}reset(){this.targets=[];this.flashes=[];this.yaw=0;this.pitch=0;this.cursor={x:640,y:360};}move(){}draw(){}aimError(){return miss?2:0;}}
  const window={Protocol:P,ZhundianAccess:{start(config,onSession){onSession(P.create(config,crypto.randomBytes(4).readUInt32LE(),crypto.randomUUID(),new Date().toISOString()));}},Crosshair:{...C,paint:(canvas,profile)=>{canvas.profile=profile;}},makeRange:(_id,mode,_preview,crosshair)=>{latestRange=new TestRange();latestRange.mode=mode;latestRange.crosshair=mode==='fps'?crosshair:null;return latestRange;},Aim:{...A,Range:TestRange},scrollTo(){},addEventListener(k,f){(windowEvents.get(k)||windowEvents.set(k,[]).get(k)).push(f);}};
- const context=vm.createContext({window,document:doc,localStorage:{getItem:k=>data[k]??null,setItem:(k,v)=>{data[k]=v;},removeItem:k=>delete data[k]},performance:{now:()=>time},requestAnimationFrame:f=>{raf=f;},matchMedia:query=>({matches:query==='(any-pointer: fine)'}),setTimeout:()=>1,clearTimeout(){},navigator:{clipboard:{writeText:async()=>{}}},crypto:crypto.webcrypto,console,Blob,URL});
+ const context=vm.createContext({window,Aim:window.Aim,Protocol:P,document:doc,localStorage:{getItem:k=>data[k]??null,setItem:(k,v)=>{data[k]=v;},removeItem:k=>delete data[k]},performance:{now:()=>time},requestAnimationFrame:f=>{raf=f;},matchMedia:query=>({matches:query==='(any-pointer: fine)'}),setTimeout:()=>1,clearTimeout(){},navigator:{clipboard:{writeText:async()=>{}}},crypto:crypto.webcrypto,console,Blob,URL});
+ vm.runInContext(fs.readFileSync('./dist/targets.js','utf8'),context);
+ context.AimTargets=window.AimTargets;
  vm.runInContext(fs.readFileSync('./dist/app.js','utf8').replace(/\}\)\(\);\s*$/, 'window.testReport=report;window.testTrial=()=>run?.trial;})();'),context);
  function chooseWindow(){if(!$('arena').hidden&&$('arena-overlay').dataset.chooseDisplay==='true')$('overlay-action').click();}
  async function ready(skipDisplayPrompt=true){

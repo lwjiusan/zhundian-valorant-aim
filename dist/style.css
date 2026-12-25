@@ -482,3 +482,50 @@ dialog{max-width:880px}dialog h2{font-size:32px}dialog h3{font-size:22px}dialog 
 .passcode-admin textarea{display:block;width:100%;margin:12px 0;resize:vertical}
 .passcode-admin article{margin:24px 0;padding:20px;background:#17232d;border:1px solid #526b7d}
 .passcode-admin strong{font-variant-numeric:tabular-nums;letter-spacing:.08em;color:#ff7884}
+#arena #game[data-combat="1"] ~ .arena-bottom {
+  color:#fff; left:0;right:0;bottom:0;padding:36px 26px 19px;
+  text-shadow:0 1px 4px #000;
+  background:linear-gradient(transparent,#07111bba);
+}
+#arena #game[data-combat="1"] ~ .arena-bottom small {color:#deeff6}
+#arena #game[data-combat="1"] ~ .shot-feedback {text-shadow:0 1px 4px #000;color:white}
+
+
+/* Present the target as a choice within the test. */
+#prepare .appearance {
+ display:grid;
+ grid-template-columns:auto repeat(2,minmax(0,1fr));
+ gap:10px;
+ align-items:center;
+ font-size:clamp(16px,1.15vw,30px);
+}
+.appearance b{margin-right:6px}
+#prepare .appearance button{
+ display:flex;align-items:center;justify-content:center;gap:.45em;
+ padding:.52em .32em;font-size:clamp(15px,1.03vw,27px);
+ background:#111f27;border:1px solid #516975;border-radius:4px;
+ font-weight:600;color:#ccdae0;
+}
+#prepare .appearance button:hover:not(:disabled){border-color:#d6e8ee}
+#prepare .appearance button[aria-pressed="true"]{
+ border-color:#ff656d;color:#fff;
+ background:linear-gradient(110deg,#553239,#332931);
+}
+.appearance button[aria-pressed="true"] svg{color:#ff727c}
+.appearance svg{flex:none;width:1.26em;height:1.26em;stroke-width:1.7;stroke:currentColor;fill:none;stroke-linejoin:round;stroke-linecap:round}
+#prepare #appearance-help{font-size:clamp(13px,.87vw,19px);margin:6px 0 clamp(15px,1vw,24px);color:#b6cad4;line-height:1.5}
+.character-look :is(.guide-click,.guide-track)::before{
+ width:52%;height:76%;background:transparent url('./trial3d/actors/stand.png') center 42% / 230% auto no-repeat;
+ border:none;border-radius:0;box-shadow:none;transform:none;
+}
+.character-look .guide-track::before{background-image:url('./trial3d/actors/step1.png')}
+.character-look :is(.guide-click,.guide-track)::after{
+ content:"";position:absolute;top:13%;left:50%;
+ width:22%;aspect-ratio:1;transform:translateX(-50%);
+ border:1.5px solid #ff636e;border-radius:50%;
+}
+.character-look .guide-track::after{border-color:#ffb05b}
+@media(max-width:540px){
+ #prepare .appearance{gap:7px;grid-template-columns:1fr 1fr}
+ .appearance b{grid-column:1/-1}
+}

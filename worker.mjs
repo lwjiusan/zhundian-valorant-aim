@@ -145,6 +145,7 @@ async function createSession(request, env) {
   }
   const config = {
     duration: input.duration, mode: input.mode, dpi: input.dpi, sound: Boolean(input.sound),
+    combat: input.mode === 'fps' && input.combat === true,
     cal: input.cal ?? null, originalSens: input.originalSens,
     crosshairCode: typeof input.crosshairCode === 'string' ? input.crosshairCode : undefined
   };

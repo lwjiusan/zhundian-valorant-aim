@@ -66,10 +66,13 @@ test('transition keeps the current code today and rolls over every two days at n
   const cookie = verify.headers.get('Set-Cookie').split(';')[0];
   assert.equal((await post(env, 'session', settings, { Cookie: cookie + 'a' })).status, 401);
   for (const duration of ['deep', 'tune']) {
-    const response = await post(env, 'session', { ...settings, duration }, { Cookie: cookie });
-    const session = await response.json();
-    assert.equal(response.status, 200);
-    assert.equal(session.plan.filter(segment => segment.phase === 'coarse').length, duration === 'deep' ? 10 : 6);
+    for (const [options, expected] of [[{}, false], [{combat: false}, false], [{combat: true}, true], [{mode: 'flat', combat: true}, false]]) {
+      const response = await post(env, 'session', { ...settings, duration, ...options }, { Cookie: cookie });
+      const session = await response.json();
+      assert.equal(response.status, 200);
+      assert.equal(session.config.combat, expected);
+      assert.equal(session.plan.filter(segment => segment.phase === 'coarse').length, duration === 'deep' ? 10 : 6);
+    }
   }
   now = Date.parse('2026-12-15T04:00:00Z');
   assert.equal((await getCodes(env)).current.code, next.code);

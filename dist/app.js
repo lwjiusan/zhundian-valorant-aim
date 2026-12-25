@@ -2,14 +2,18 @@
 const $=id=>document.getElementById(id),P=window.Protocol,A=window.Aim,C=window.Crosshair,KEY='zhundian-v2',SESSION=KEY+'-session',TUNE_SESSION=KEY+'-tune-session',TUNE_ORIGINAL=KEY+'-tune-original',CROSSHAIR=KEY+'-crosshair';
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f;}catch{return f;}};
 let toastTimer,settings={dpi:800,duration:'deep',mode:'fps',sound:true,cal:null,...read(KEY+'-settings',{})},history=read(KEY+'-history',[]),legacy=read('zhundian-v1-history',[]),view='home',active=null,run=null,range=null,preview=window.makeRange('preview','fps',true),purpose=null,raw=false,pendingResume=false,capturePending=false,lastFrame=performance.now(),previewFrame=0,frameDeltas=[],hudAt=0,feedbackUntil=0,stageUntil=0,audio=null,calTrials=[],calCapture=null,calGuard=0;
+settings.combat??=settings.mode==='fps';
 if(!Array.isArray(history))history=[];if(!Array.isArray(legacy))legacy=[];
 const pad=n=>String(n).padStart(2,'0'),clock=s=>{const n=Math.ceil(Math.max(0,s));return pad(Math.floor(n/60))+':'+pad(n%60);},fmt=n=>Number(n).toFixed(3),when=d=>new Date(d).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
 const durationName=duration=>duration==='quick'?'快速测定':duration==='tune'?'常用灵敏度微调':'深入验证';
-const sessionKey=duration=>duration==='tune'?TUNE_SESSION:SESSION;
-const resumeSlots=[[SESSION,''],[TUNE_SESSION,'tune-']];
+// The existing three slots keep their original keys, including the legacy 24-minute combat run.
+const sessionKey=(duration,combat=settings.combat)=>duration==='tune'
+ ? (combat?KEY+'-combat-tune':TUNE_SESSION)
+ : (combat?KEY+'-combat':SESSION);
+const resumeSlots=[[sessionKey('deep',true),'combat-'],[sessionKey('tune',true),'combat-tune-'],[SESSION,''],[TUNE_SESSION,'tune-']];
 function sessionLabel(session){
  const duration=session.config.duration;
- return P.durationSeconds(duration,session)/60+'分钟'+durationName(duration);
+ return P.durationSeconds(duration,session)/60+'分钟'+durationName(duration)+(session.config.combat?' · 持枪人物':'');
 }
 function toast(text){$('toast').textContent=text;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),4000);}
 function write(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch{toast('浏览器未允许保存，当前挑战仍可继续。');return false;}}
@@ -44,11 +48,28 @@ function renderCalibrationStatus(saved){
  $('prepare-start').textContent=needsCalibration?'处理校准后进入':savedIssue?'继续挑战（仅查看成绩）':'进入靶场';
  $('capture-help').hidden=needsCalibration;
 }
+function refreshAppearance(){
+ const combat=!!settings.combat;
+ $('prepare').classList.toggle('character-look',combat);
+ for(const b of document.querySelectorAll('[data-look]')){
+  b.setAttribute('aria-pressed',String((b.dataset.look==='combat')===combat));
+  b.disabled=pendingResume;
+ }
+ for(const b of document.querySelectorAll('[data-mode]')){
+  b.disabled=pendingResume||(combat&&b.dataset.mode==='flat');
+ }
+ $('appearance-help').textContent=pendingResume?'续测沿用本场开始时的靶场外观。':combat?
+  '头部对应原靶区。开枪时只有枪身回弹，准星不动。':'点击红球，跟随橙球。两种外观的测试和计分规则相同。';
+ document.querySelector('.guide-click + b').textContent=combat?'左键点头，每靶一枪':'左键点目标';
+ document.querySelector('.guide-track + b').textContent=combat?'跟住头部，不用开枪':'准星跟住橙球';
+ $('sound-label').textContent=combat?'枪声与爆头音效':'轻量命中音效';
+}
 function refresh(){
+ refreshAppearance();
  $('dpi').value=settings.dpi;$('sound').checked=settings.sound;
  document.querySelectorAll('[data-dpi]').forEach(b=>{b.classList.toggle('selected',Number(b.dataset.dpi)===settings.dpi);b.setAttribute('aria-pressed',Number(b.dataset.dpi)===settings.dpi);});
  document.querySelectorAll('[data-mode]').forEach(b=>{b.classList.toggle('selected',b.dataset.mode===settings.mode);b.setAttribute('aria-pressed',b.dataset.mode===settings.mode);});
- $('mode-help').textContent=settings.mode==='fps'?'第一人称用于生成可映射到游戏的设置建议。':'平面模式只供体验和观察控制表现，不换算为游戏灵敏度。';
+ $('mode-help').textContent=settings.combat?'持枪人物使用第一人称视角。平面体验可在经典红球中选择。':settings.mode==='fps'?'第一人称用于生成可映射到游戏的设置建议。':'平面模式只供体验和观察控制表现，不换算为游戏灵敏度。';
  const duration=settings.duration,quick=duration==='quick',tune=duration==='tune';
  const resumed=pendingResume?read(sessionKey(duration),null):null;
  const minutes=P.durationSeconds(duration,resumed)/60;
@@ -102,6 +123,7 @@ $('crosshair-reset').onclick=()=>{
  $('crosshair-code').focus();
 };
 function prepare(duration,resume=false,originalSens){
+ if(settings.combat)settings.mode='fps';
  settings.duration=duration||settings.duration;pendingResume=resume;persist();
  const saved=resume?read(sessionKey(settings.duration),null):null;
  if(settings.duration==='tune')$('original-sens').value=saved?.config.originalSens??originalSens??read(TUNE_ORIGINAL,'');
@@ -111,6 +133,13 @@ function prepare(duration,resume=false,originalSens){
  show('prepare');
 }
 for(const b of document.querySelectorAll('[data-start]'))b.onclick=()=>prepare(b.dataset.start);
+for(const b of document.querySelectorAll('[data-look]'))b.onclick=()=>{
+ if(pendingResume)return;
+ settings.combat=b.dataset.look==='combat';
+ if(settings.combat)settings.mode='fps';
+ $('prepare-error').hidden=true;
+ persist();refresh();
+};
 for(const b of document.querySelectorAll('[data-go]'))b.onclick=()=>show(b.dataset.go);
 for(const b of document.querySelectorAll('.brand'))b.onclick=e=>{e.preventDefault();show('home');};
 for(const b of document.querySelectorAll('[data-dpi]'))b.onclick=()=>{const n=Number(b.dataset.dpi);if(settings.dpi!==n)settings.cal=null;settings.dpi=n;persist();refresh();};
@@ -130,7 +159,7 @@ function method(){
 $('method-btn').onclick=method;$('home-method').onclick=method;$('footer-method').onclick=method;
 function saveSession(){
  if(!active)return;
- active.saveFailed=!write(sessionKey(active.config.duration),active);
+ active.saveFailed=!write(sessionKey(active.config.duration,active.config.combat),active);
  storageNotice();
 }
 function storageNotice(){
@@ -262,7 +291,7 @@ document.addEventListener('fullscreenchange',()=>{
 });
 function showArenaReady(){
  const warm=active.plan[active.index]?.phase==='warm';
- const instructions=warm?'按空格后才出球、计时和判定。先完成独立练习，正式采样另按空格启动。左键每球一次，跟随橙球不用点击。':'按空格后才出球、计时和判定。左键每球一次，跟随橙球不用点击。';
+ const instructions=active.config.combat?'按空格开始。每靶一枪，只有爆头计分。移动靶只跟随头部，不开枪。':warm?'按空格后才出球、计时和判定。先完成独立练习，正式采样另按空格启动。左键每球一次，跟随橙球不用点击。':'按空格后才出球、计时和判定。左键每球一次，跟随橙球不用点击。';
  const startLabel=active.index?'按空格继续挑战':warm?'按空格开始练习':'按空格开始粗筛';
  overlay('准备好，就开打。',instructions,startLabel,()=>acquireAndBegin());
  $('overlay-action').focus({preventScroll:true});
@@ -275,7 +304,7 @@ async function capture(which='game'){
  return raw;
 }
 function sound(){if(!settings.sound)return;try{audio??=new(window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();const osc=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime;osc.type='sine';osc.frequency.setValueAtTime(780,t);osc.frequency.exponentialRampToValueAtTime(1100,t+.025);gain.gain.setValueAtTime(.035,t);gain.gain.exponentialRampToValueAtTime(.0001,t+.05);osc.connect(gain);gain.connect(audio.destination);osc.start(t);osc.stop(t+.06);}catch{}}
-$('prepare-start').onclick=event=>{
+$('prepare-start').onclick=async event=>{
  try{
   const mouseClick=event.isTrusted&&event.pointerType==='mouse';
   if(!mouseClick&&!matchMedia('(any-pointer: fine)').matches)throw Error('挑战需要实体鼠标。请在电脑上打开，触屏只能浏览页面。');
@@ -291,8 +320,24 @@ $('prepare-start').onclick=event=>{
    openCalibration();
    return;
   }
+  if(cfg.combat){
+   const button=$('prepare-start');
+   button.disabled=true;
+   const label=button.textContent;
+   button.textContent='正在加载实战靶场…';
+   try{
+    await import('./trial3d/range.js?v=streak1');
+   }catch(error){
+    console.error(error);
+    throw Error('实战靶场加载失败，请确认浏览器开启了硬件加速，然后刷新重试。');
+   }finally{
+    button.disabled=false;
+    button.textContent=label;
+   }
+   if(view!=='prepare'||!settings.combat||cfg.duration!==settings.duration)return;
+  }
   if(pendingResume){
-   const session=read(sessionKey(cfg.duration),null);
+   const session=read(sessionKey(cfg.duration,cfg.combat),null);
    if(!session)throw Error('未找到可继续的测试，请重新开始。');
    if(cfg.dpi!==session.config.dpi||cfg.mode!==session.config.mode)throw Error('继续测试需要与原来相同的DPI和测试模式；更换设置请开始新测试。');
    enterArena(session);
@@ -314,10 +359,10 @@ function enterArena(session){
   checkProgress(session);if(session.index>=session.plan.length)throw Error('存档已结束，请查看测试记录。');active=session;
   $('arena').hidden=false;
   range?.destroy?.();
-  range=window.makeRange('game',active.config.mode,false,C.parse(active.config.crosshairCode));
+  range=active.config.combat?new CombatRange(C.parse(active.config.crosshairCode)):window.makeRange('game',active.config.mode,false,C.parse(active.config.crosshairCode));
   range.resize();
   range.reset();
-  $('hud-type').textContent=durationName(active.config.duration);
+  $('hud-type').textContent=durationName(active.config.duration)+(active.config.combat?' · 人物靶':'');
   hudAt=0;
   updateHud();
   saveSession();
@@ -329,8 +374,8 @@ function enterArena(session){
 }
 const phaseNames={warm:'独立练习 · 不计成绩',sample:'正式瞄准采样',observe:'橙球跟随',coarse:'候选粗筛',fine:'细致比较',verify:'候选验证',validate:'独立验证'};
 function waitForSegment(){run.waiting=true;range.targets=[];$('shot-feedback').style.opacity='0';feedbackUntil=0;
- const seg=run.seg,task=P.kindAt(seg,0)==='track'?'准星跟住橙球，不需要点击。':'左键点击目标，每球一次，兼顾速度与准确度。';
- const description=`${task} 按空格后才出球并开始计时；等待期间不判命中。`;
+ const seg=run.seg,task=active.config.combat?'每靶一枪，只有爆头计分。移动靶只跟随头部。':P.kindAt(seg,0)==='track'?'准星跟住橙球，不需要点击。':'左键点击目标，每球一次，兼顾速度与准确度。';
+ const description=`${task} 按空格后才出现目标并开始计时；等待期间不判命中。`;
  overlay(phaseNames[seg.phase]||'下一段准备好了',description,'按空格开始本段',()=>acquireAndBegin(),'READY / SPACE');updateHud();
 }
 async function acquireAndBegin(){
@@ -364,36 +409,34 @@ function spawn(kind){
  const random=run.random,seq=run.index++;
  const micro=kind==='micro'||(kind==='mixed'&&random()<.3),targetKind=micro?'micro':'flick';
  const offset=run.redTargets?.[targetKind]()??legacyRedOffset(micro,seq%8,random);
- const flat=range.mode==='flat',depth=20,eyeHeight=1.65,radius=depth*Math.tan((micro?.28:.55)*A.DEG);
- const originYaw=flat?(range.cursor.x-range.width/2)/range.f:range.yaw,originPitch=flat?(range.cursor.y-range.height/2)/range.f:range.pitch;
- const floorPitch=flat?undefined:Math.atan2(eyeHeight-radius,depth),angles=P.targetAngles(originYaw,originPitch,offset.yaw,offset.pitch,floorPitch);
- const {yaw,pitch}=angles,y=eyeHeight-depth*Math.tan(pitch);
- const target={x:depth*Math.tan(yaw),y:flat?y:Math.max(radius,y),z:depth,r:radius,kind:targetKind,u:.5+Math.tan(yaw)/2.5,v:.5+Math.tan(pitch)/1.4};
+ const {target,angles,originYaw,originPitch}=AimTargets.shot(range,targetKind,offset);
  range.targets=[target];
  const distance=Math.hypot(angles.deltaYaw,angles.deltaPitch)/A.DEG;
  run.trial={target,yaw:angles.deltaYaw,pitch:angles.deltaPitch,originYaw,originPitch,distance,direction:offset.direction,kind:targetKind,spawn:run.elapsed,spawnPerf:performance.now(),trace:[{t:0,p:0,side:0}],lastSample:0,adaptation:false};
 }
 function sampleTrace(){const t=run?.trial;if(!t)return;const ms=performance.now()-t.spawnPerf;if(ms-t.lastSample<2)return;let x,y;if(range.mode==='flat'){x=(range.cursor.x-range.width/2)/range.f/A.DEG;y=(range.cursor.y-range.height/2)/range.f/A.DEG;}else{x=range.yaw/A.DEG;y=range.pitch/A.DEG;}x-=t.originYaw/A.DEG;y-=t.originPitch/A.DEG;const dx=t.yaw/A.DEG,dy=t.pitch/A.DEG,d=t.distance||1;t.trace.push({t:ms,p:(x*dx+y*dy)/d,side:(-x*dy+y*dx)/d});t.lastSample=ms;}
 function endTrial(timeout=false,censored=false){const t=run?.trial;if(!t)return;sampleTrace();const ms=Math.max(1,performance.now()-t.spawnPerf),error=range.aimError(t.target),first=P.firstMovement(t.trace,t.distance);let reversals=0,last=0,path=0;for(let i=1;i<t.trace.length;i++){const dp=t.trace[i].p-t.trace[i-1].p;path+=Math.hypot(dp,t.trace[i].side-t.trace[i-1].side);if(Math.abs(dp)>.04){const sign=Math.sign(dp);if(last&&sign!==last)reversals++;last=sign;}}const lastPoint=t.trace[t.trace.length-1];run.record.trials.push({kind:t.kind,distance:t.distance,direction:t.direction,hit:!timeout&&error<=1,timeout,censored,adaptation:t.adaptation,ms,error:Number.isFinite(error)?error:10,first,path,reversals,along:lastPoint.p-t.distance,side:lastPoint.side});
- if(!timeout&&!t.adaptation){const hit=error<=1;$('shot-feedback').textContent=hit?'命中':'未命中';$('shot-feedback').style.opacity='1';feedbackUntil=performance.now()+100;if(hit)sound();}run.trial=null;run.nextAt=run.elapsed;range.targets=[];if(!censored&&run.elapsed<run.seg.duration)spawn(run.kind);
+ // An expired target breaks a streak silently. Discarded targets are not misses.
+ if(timeout&&!censored&&!t.adaptation&&active.config.combat)range.breakStreak();
+ if(!timeout&&!t.adaptation){const hit=error<=1;$('shot-feedback').textContent=hit?(active.config.combat?'爆头':'命中'):'未命中';$('shot-feedback').style.opacity='1';feedbackUntil=performance.now()+100;if(active.config.combat)range.fire(hit,settings.sound?audio:null);else if(hit)sound();}run.trial=null;run.nextAt=run.elapsed;range.targets=[];if(!censored&&run.elapsed<run.seg.duration)spawn(run.kind);
 }
-function setKind(kind){if(run.kind===kind)return;if(run.trial)endTrial(true,true);run.kind=kind;run.kindAge=0;range.reset();if(kind==='track'){range.targets=[{x:0,y:1.65,z:20,r:.34,kind:'track',u:.5,v:.5}];}else run.nextAt=run.elapsed;}
+function setKind(kind){if(run.kind===kind)return;if(run.trial)endTrial(true,true);run.kind=kind;run.kindAge=0;range.reset();if(kind==='track'){range.targets=[AimTargets.moving()];}else run.nextAt=run.elapsed;}
 function tickSegment(dt){
  if(!run||run.paused||run.waiting)return;const seg=run.seg;if(seg.phase==='rest'){run.elapsed=Math.min(seg.duration,(performance.now()-run.restStarted)/1000);const remain=Math.ceil(seg.duration-run.elapsed);$('overlay-action').textContent=remain?`休息 ${remain} 秒`:'休息结束，按空格继续';$('overlay-action').disabled=remain>0;if(!remain)$('overlay-action').onclick=async()=>{if(run?.seg.phase!=='rest'||capturePending||!commitSegment())return;beginSegment();await acquireAndBegin();};updateHud();return;}
  const before=run.elapsed;run.elapsed=Math.min(seg.duration,run.elapsed+dt);run.record.frames++;if(dt>.04)run.record.slowFrames++;
  const kind=P.kindAt(seg,run.elapsed);setKind(kind);
  const scored=seg.phase!=='warm'&&run.elapsed>=seg.adapt;
- if(kind==='track'){run.kindAge+=dt;const p=P.trackingPath(run.kindAge,seg.seed),t=range.targets[0];if(t){t.x=20*Math.tan(p.yaw);t.y=1.65-20*Math.tan(p.pitch);t.u=.5+Math.tan(p.yaw)/2.5;t.v=.5+Math.tan(p.pitch)/1.4;if(scored&&run.kindAge>.5){const error=range.aimError(t);run.record.trackTime+=dt;run.record.onTime+=error<=1?dt:0;run.record.trackError+=Math.min(90,error*Math.atan(t.r/20)/A.DEG)*dt;}}}
+ if(kind==='track'){run.kindAge+=dt;const t=range.targets[0];if(t){AimTargets.track(t,run.kindAge,seg.seed);if(scored&&run.kindAge>.5){const error=range.aimError(t);run.record.trackTime+=dt;run.record.onTime+=error<=1?dt:0;run.record.trackError+=Math.min(90,error*Math.atan(t.r/20)/A.DEG)*dt;}}}
  else{if(!run.trial&&run.elapsed>=run.nextAt)spawn(kind);if(run.trial){sampleTrace();if(run.elapsed-run.trial.spawn>=2)endTrial(true);if(scored){if(run.trial?.kind==='micro')run.record.microSeconds+=dt;else run.record.flickSeconds+=dt;}}else if(scored)run.record.flickSeconds+=dt;}
  if(run.elapsed>=seg.duration)completeSegment();updateHud();
 }
 function completeSegment(){if(run.trial)endTrial(true,true);if(!commitSegment())return;if(active.index>=active.plan.length){finish();return;}beginSegment();}
 function elapsedTotal(){return active.records.reduce((s,r)=>s+r.duration,0)+(run?.elapsed||0);}
-function updateHud(){if(!active)return;if(performance.now()<hudAt)return;hudAt=performance.now()+100;const total=P.durationSeconds(active.config.duration,active),remain=Math.max(0,total-elapsedTotal()),seg=run?.seg;$('hud-total').textContent=clock(remain);$('hud-stage').textContent=seg?(seg.phase==='rest'?'休息':segmentInfo()?.title+' · '+clock(seg.duration-run.elapsed))+(run.waiting?' · 按空格开始':''):'准备';$('arena-progress-fill').style.width=Math.min(100,elapsedTotal()/total*100)+'%';const valid=(run?.record.trials||[]).filter(t=>!t.adaptation&&!t.censored);$('hud-stats').textContent=run?.kind==='track'?`跟随占比 ${run.record.trackTime?Math.round(100*run.record.onTime/run.record.trackTime):0}%`:`有效射击 ${valid.filter(t=>!t.timeout).length}　命中 ${valid.filter(t=>t.hit).length}`;$('hud-instruction').textContent=run?.kind==='track'?'准星跟住橙球，不需要点击':run?.waiting?'按空格开始本段，等待时不计时':'尽量又快又准，每个目标只点一次';$('hud-phase').textContent=active.config.mode==='flat'?'平面体验 · 不换算游戏灵敏度':active.config.duration==='quick'?'记录动作 → 估计 → 短验证 → 报告':'粗筛 → 细测 → 验证 → 报告';}
+function updateHud(){if(!active)return;if(performance.now()<hudAt)return;hudAt=performance.now()+100;const total=P.durationSeconds(active.config.duration,active),remain=Math.max(0,total-elapsedTotal()),seg=run?.seg;$('hud-total').textContent=clock(remain);$('hud-stage').textContent=seg?(seg.phase==='rest'?'休息':segmentInfo()?.title+' · '+clock(seg.duration-run.elapsed))+(run.waiting?' · 按空格开始':''):'准备';$('arena-progress-fill').style.width=Math.min(100,elapsedTotal()/total*100)+'%';const valid=(run?.record.trials||[]).filter(t=>!t.adaptation&&!t.censored);$('hud-stats').textContent=run?.kind==='track'?`跟随占比 ${run.record.trackTime?Math.round(100*run.record.onTime/run.record.trackTime):0}%`:`有效射击 ${valid.filter(t=>!t.timeout).length}　命中 ${valid.filter(t=>t.hit).length}`;$('hud-instruction').textContent=run?.kind==='track'?(active.config.combat?'跟住移动人物的头部，无需点击':'准星跟住橙球，不需要点击'):run?.waiting?'按空格开始本段，等待时不计时':active.config.combat?'瞄准头部 · 每靶一枪':'尽量又快又准，每个目标只点一次';$('hud-phase').textContent=active.config.mode==='flat'?'平面体验 · 不换算游戏灵敏度':active.config.duration==='quick'?'记录动作 → 估计 → 短验证 → 报告':'粗筛 → 细测 → 验证 → 报告';}
 
 function leave(){run=null;release();$('arena').hidden=true;setArenaFullscreen(false);range?.destroy?.();range=null;active=null;refresh();show('home');}
 $('overlay-exit').onclick=leave;$('pause-btn').onclick=()=>pause('你暂停了挑战。');
-function finish(){run=null;release();$('arena').hidden=true;setArenaFullscreen(false);range?.destroy?.();range=null;const session={...active,finished:new Date().toISOString()};history.unshift(session);history=history.slice(0,40);const stored=write(KEY+'-history',history);if(stored)try{localStorage.removeItem(sessionKey(session.config.duration));}catch{}active=null;refresh();report(session);if(!stored)$('report').insertAdjacentHTML('afterbegin','<p role="alert">报告未保存，请在离开前截图。</p>');}
+function finish(){run=null;release();$('arena').hidden=true;setArenaFullscreen(false);range?.destroy?.();range=null;const session={...active,finished:new Date().toISOString()};history.unshift(session);history=history.slice(0,40);const stored=write(KEY+'-history',history);if(stored)try{localStorage.removeItem(sessionKey(session.config.duration,session.config.combat));}catch{}active=null;refresh();report(session);if(!stored)$('report').insertAdjacentHTML('afterbegin','<p role="alert">报告未保存，请在离开前截图。</p>');}
 window.addEventListener('blur',()=>pause('窗口失去焦点。'));
 window.addEventListener('resize',()=>{preview.resize();if(range){range.resize();pause(wasArenaFullscreen&&!isArenaFullscreen()?'已退出全屏。':'窗口尺寸发生变化。');}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause('页面切换到了后台。');});

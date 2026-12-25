@@ -1,6 +1,7 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101619"><meta name="description" content="无畏契约灵敏度测试。24分钟深入验证，或用20分钟微调常用灵敏度。">
 <meta name="baidu-site-verification" content="codeva-KaKEPMsHsP" />
-<title>准点灵敏度测试</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css?v=2.6.1-notice"></head><body>
+<title>准点灵敏度测试</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css?v=courtyard1">
+<script type="importmap">{"imports":{"three":"./trial3d/three.module.js"}}</script></head><body>
 <header class="nav"><a class="brand" href="#home"><span class="brand-mark">⌖</span><b>准点</b><small>ZHUNDIAN</small></a><nav><button data-go="home" class="nav-link active">开始测试</button><button data-go="history" class="nav-link">测试记录 <span id="history-count">0</span></button><button id="method-btn" class="nav-link">测试原理 ↗</button></nav><span class="profile-tag"><i></i> VALORANT PROFILE</span></header>
 <main id="home" class="page">
 <section class="hero">
@@ -22,7 +23,7 @@
     <strong>常用灵敏度微调</strong>
    </button>
   </div>
-  <p class="micro-copy">无需下载 · 电脑鼠标即可</p>
+  <p class="micro-copy">两种测试都可选持枪人物或经典红球</p>
  </div>
  <div class="hero-visual"><div class="visual-top"><span><i></i> ZHUNDIAN / RANGE 02</span><span>实时靶场预览</span></div><canvas id="preview" aria-label="实时渲染的第一人称靶场预览"></canvas><div class="scene-label label-one">首次落点 <span></span></div><div class="scene-label label-two">回拉修正 <span></span></div><div class="visual-bottom"><b>从动作里，找到调整方向。</b><span>输入 DPI 后开始 · 基础灵敏度</span></div></div>
 </section>
@@ -30,6 +31,8 @@
 <section class="method-strip"><h2>你的建议，是这样来的</h2><div class="method-steps"><div><b>01</b>记录瞄准动作</div><span>→</span><div><b>02</b>算法分析规律</div><span>→</span><div><b>03</b>比较并给出建议</div></div><p>给出优先试用值，并说明把握程度；有效数据不足时建议复测。<button class="text-link" id="home-method">了解方法与边界 ↗</button></p></section>
 <section class="home-finish"><div class="eyebrow">YOUR MOUSE. YOUR SENS.</div><h2>先测一次，再决定怎么调。</h2><div class="finish-options"><button data-start="deep" class="finish-option featured"><span class="finish-icon">≋</span><div><h3>24分钟深入验证</h3><p>更多样本、交叉比较与独立复核</p></div><b>↗</b></button><button data-start="tune" class="finish-option"><span class="finish-icon" aria-hidden="true">±</span><div><h3>20分钟常用灵敏度微调</h3><p>围绕常用灵敏度上下 10% 比较</p></div><b>↗</b></button></div><p class="experiment-note">实验性个人设置工具。推荐针对当前设备、状态和任务，需要到游戏中验证。</p></section><div id="resume-banner" class="resume-banner" hidden><div><b>还有一场未完成的挑战</b><p id="resume-desc"></p></div><button class="outline" id="resume-btn">继续挑战 →</button><button class="text-link" id="discard-session">放弃</button></div>
 <div id="tune-resume-banner" class="resume-banner" hidden><div><b>还有一场未完成的微调</b><p id="tune-resume-desc"></p></div><button class="outline" id="tune-resume-btn">继续微调 →</button><button class="text-link" id="tune-discard-session">放弃</button></div>
+<div id="combat-resume-banner" class="resume-banner" hidden><div><b>还有一场未完成的人物靶深入验证</b><p id="combat-resume-desc"></p></div><button class="outline" id="combat-resume-btn">继续深入验证 →</button><button class="text-link" id="combat-discard-session">放弃</button></div>
+<div id="combat-tune-resume-banner" class="resume-banner" hidden><div><b>还有一场未完成的人物靶微调</b><p id="combat-tune-resume-desc"></p></div><button class="outline" id="combat-tune-resume-btn">继续微调 →</button><button class="text-link" id="combat-tune-discard-session">放弃</button></div>
 </main>
 <main id="prepare" class="page" hidden>
  <div class="prepare-heading">
@@ -60,6 +63,18 @@
   </section>
   <section class="settings-panel">
    <div class="panel-title"><h2 id="selected-title">深入验证</h2><span id="selected-time">约24分钟</span></div>
+   <div class="appearance" role="group" aria-label="靶场外观" aria-describedby="appearance-help">
+    <b>靶场外观</b>
+    <button type="button" data-look="combat" aria-pressed="true">
+     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21v-2l5-3m11 5v-2l-5-3M8 10c0-3 1-5 4-5s4 2 4 5c0 2-2 5-4 5s-4-3-4-5ZM2 8V3h5m10 0h5v5"/></svg>
+     持枪人物
+    </button>
+    <button type="button" data-look="classic" aria-pressed="false">
+     <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/></svg>
+     经典红球
+    </button>
+   </div>
+   <p id="appearance-help" class="input-help"></p>
    <div class="form-row"><label for="dpi">鼠标 DPI</label><input id="dpi" type="number" min="100" max="32000" step="1" value="800" inputmode="numeric"></div><div class="dpi-presets" role="group" aria-label="DPI快捷设置"><button data-dpi="400">400</button><button data-dpi="800" class="selected">800</button><button data-dpi="1600">1600</button><button data-dpi="3200">3200</button></div>
    <div id="original-sens-fields" hidden>
     <div class="form-row"><label for="original-sens">常用灵敏度</label><input id="original-sens" type="number" min="0.010" max="9.090" step="0.001" inputmode="decimal" placeholder="例如 0.340" aria-describedby="original-sens-help"></div>
@@ -71,7 +86,7 @@
     <span id="cal-status">未测量</span>
    </button>
    <p id="cal-warning" class="notice" role="status" hidden></p>
-   <details class="advanced"><summary>更多体验选项</summary><div class="mode-toggle" role="group" aria-label="测试画面"><button data-mode="fps" class="selected">第一人称 · 推荐</button><button data-mode="flat">平面体验</button></div><p id="mode-help">第一人称用于生成可映射到游戏的设置建议。</p><label class="sound-option"><input id="sound" type="checkbox" checked>轻量命中音效</label></details>
+   <details class="advanced"><summary>更多体验选项</summary><div class="mode-toggle" role="group" aria-label="测试画面"><button data-mode="fps" class="selected">第一人称 · 推荐</button><button data-mode="flat">平面体验</button></div><p id="mode-help">第一人称用于生成可映射到游戏的设置建议。</p><label class="sound-option"><input id="sound" type="checkbox" checked><span id="sound-label">轻量命中音效</span></label></details>
    <button id="prepare-start" class="primary full" aria-describedby="cal-warning">进入靶场</button>
    <p id="capture-help" class="capture-help">进入后按空格开始。</p>
    <div id="prepare-error" class="notice" role="alert" hidden></div>
@@ -124,4 +139,4 @@
  </form>
 </dialog>
 <script src="./access.js?v=1"></script>
-<script src="./crosshair.js?v=1"></script><script src="./engine.js?v=2.2.0-warm-range"></script><script src="./protocol.js?v=2.5.1-red-targets"></script><script src="./scene.js?v=2.2.0-warm-range"></script><script src="./app.js?v=2.6.1-notice"></script></body></html>
+<script src="./crosshair.js?v=1"></script><script src="./engine.js?v=2.2.0-warm-range"></script><script src="./protocol.js?v=2.5.1-red-targets"></script><script src="./targets.js?v=1"></script><script src="./scene.js?v=courtyard1"></script><script src="./app.js?v=streak1"></script></body></html>

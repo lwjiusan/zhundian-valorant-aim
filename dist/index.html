@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101619"><meta name="description" content="无畏契约灵敏度测试。24分钟深入验证，或用20分钟微调常用灵敏度。">
 <meta name="baidu-site-verification" content="codeva-KaKEPMsHsP" />
-<title>准点灵敏度测试</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css?v=courtyard1">
+<title>准点灵敏度测试</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css?v=yunxiu-notice1">
 <script type="importmap">{"imports":{"three":"./trial3d/three.module.js"}}</script></head><body>
 <header class="nav"><a class="brand" href="#home"><span class="brand-mark">⌖</span><b>准点</b><small>ZHUNDIAN</small></a><nav><button data-go="home" class="nav-link active">开始测试</button><button data-go="history" class="nav-link">测试记录 <span id="history-count">0</span></button><button id="method-btn" class="nav-link">测试原理 ↗</button></nav><span class="profile-tag"><i></i> VALORANT PROFILE</span></header>
 <main id="home" class="page">
@@ -102,28 +102,54 @@
 <main id="report" class="page" hidden></main>
 <footer><a class="brand" href="#home"><span class="brand-mark">⌖</span><b>准点</b></a><span>独立制作，非 Riot 官方产品 · 不读取游戏进程</span><button class="text-link" id="footer-method">方法与边界 ↗</button></footer>
 <dialog id="update-notice" aria-labelledby="update-title">
- <h2 id="update-title" tabindex="-1" autofocus>准点更新公告</h2>
- <div class="update-notice-list" tabindex="0" role="region" aria-label="更新详情">
-  <section>
-   <h3>一、开新测试需要输入四位口令</h3>
-   <p>24 分钟深入验证和 20 分钟常用灵敏度微调<strong>继续免费</strong>。希望经常用的朋友点个关注，支持一下主包。</p>
-   <p><strong>四位口令在抖音粉丝群发布。从 12 月 15 日起，每两天更新一次，换码时间为北京时间中午 12 点。</strong>同一浏览器验证一次，本期内就能不限次数开测，无需注册。换码不会打断正在进行的测试，已有存档可以续测，历史报告照常查看。</p>
-  </section>
-  <section>
-   <h3>二、现在能看到打到第几段、还剩多久</h3>
-   <p>靶场会显示<strong>当前段数、阶段完成百分比、本段剩余时间和总剩余时间</strong>。比如看到「候选粗筛 · 第 3/10 段」，就表示前两段已经完成，接下来打第三段。</p>
-  </section>
-  <section>
-   <h3>三、卡顿或切窗口后，可以接着打</h3>
-   <p>短暂卡顿时，系统会跳过受影响的时间，保留之前的有效成绩。遇到严重卡顿或窗口失焦，测试会自动暂停。<strong>留在当前页面，恢复后可以从暂停处继续。</strong>如果刷新或退出页面，续测时会从未完成的那一段开头继续。</p>
-  </section>
-  <section>
-   <h3>四、遇到异常会明确提示</h3>
-   <p>每段结束后，系统会检查进度。发现异常时会停下来提醒，避免一直重复打同一段。鼠标捕获失败可以重试，存档失败也会明确提示。<strong>遇到问题，可以点「复制诊断信息」发给我</strong>，方便我查到具体卡在哪一步。</p>
-  </section>
-  <p class="update-notice-note">测试时长、灵敏度选档、评分方式和红球随机规则保持原样。感谢之前反馈卡顿和重复粗筛的朋友。</p>
+ <div class="update-scroll" role="region" aria-label="更新详情" tabindex="0" autofocus>
+  <header class="update-cover">
+   <button type="button" class="close" aria-label="关闭更新公告">
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 5l14 14M19 5L5 19"/></svg>
+   </button>
+   <div class="update-kicker">
+    <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="7.3"/><path d="M12 0v7m0 10v7M0 12h7m10 0h7"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>
+    准点更新公告
+   </div>
+   <h2 id="update-title">全新<em>人物靶</em>正式上线</h2>
+   <p>兄弟们，准点又更新啦！这次可以第一人称持枪射击，边测灵敏度，边体验一枪爆头的爽感。</p>
+  </header>
+  <div class="update-content">
+   <div class="update-pair">
+    <section>
+     <h3><span>01</span> 两种靶场，自由选择</h3>
+     <p>进入准备页，就能选<strong>「持枪人物」</strong>或<strong>「经典红球」</strong>。24 分钟深入验证和 20 分钟常用灵敏度微调都支持这两种外观。</p>
+    </section>
+    <section>
+     <h3><span>02</span> 全新 3D 地图「云岫庭」</h3>
+     <p>樱花、远山、瀑布环绕中式庭院。新增开火、枪械回弹、人物移动和倒地动画。</p>
+    </section>
+   </div>
+   <section class="update-streak">
+    <div>
+     <h3><span>03</span> 从一杀到五杀，越打越爽</h3>
+     <p>连续爆头，每一杀都有专属音效、徽章和动画。<br><strong>打空或超时，连杀归零。</strong>五杀后也从一杀重新开始。</p>
+    </div>
+    <img loading="lazy" src="./notice-badges.webp" alt="从一杀到五杀的五枚连杀徽章" width="1120" height="144">
+   </section>
+   <div class="update-pair">
+    <section>
+     <h3><span>04</span> 测试原理和评分不变</h3>
+     <p>静止靶的头部对应红球，移动靶的头部对应橙球。判定范围、目标距离和随机出靶规则不变。<strong>枪械回弹只影响画面，准星不会跟着跳。</strong>选档、轨迹分析、命中率、命中速度和推荐逻辑都没变。</p>
+    </section>
+    <section class="update-controls">
+     <h3><span>05</span> 人物靶怎么打？</h3>
+     <p><strong>静止靶</strong>瞄准头部点左键，每靶一枪，打中身体算未命中。</p>
+     <p><strong>移动靶</strong>用准星跟住头部，不用开枪。</p>
+     <p>按平时的节奏打，兼顾速度和准度，别为了连杀刻意放慢，也别为了求快盲目开枪。</p>
+    </section>
+   </div>
+  </div>
  </div>
- <div class="update-notice-actions"><button id="update-notice-close" class="primary" type="button">知道了</button></div>
+ <div class="update-actions">
+  <p><strong>准点依旧免费。</strong>感谢大家的支持！欢迎在粉丝群里反馈问题和建议。</p>
+  <button id="update-notice-close" class="primary" type="button">知道了<svg viewBox="0 0 20 20" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M1 10h17m-7-7 7 7-7 7"/></svg></button>
+ </div>
 </dialog>
 <dialog id="info-dialog"><button class="close" aria-label="关闭">×</button><div id="info-content"></div></dialog>
 <dialog id="cal-dialog" aria-labelledby="cal-title"><button class="close" aria-label="关闭">×</button><h2 id="cal-title">鼠标距离校准</h2><p>建议先测量，帮助核对网页位移与实际距离。也可以跳过测量，按填写的 DPI 开始测试。</p><p>在鼠标垫上标记水平的 <b>10厘米</b>。鼠标放在起点，点击开始后单向移至终点，再单击左键。共做3次，不要抬鼠或来回移动。</p><p class="small-note">测量网页位移与实际距离的关系，不会擅自修正游戏数值，也不能单凭它证明网页与游戏完全一致。</p><div id="cal-readout" class="cal-readout">10 <small>cm / 每次</small></div><div id="cal-trials"></div><p id="cal-message" role="status"></p><button id="cal-start" class="primary full">开始第1次测量 →</button><button id="cal-clear" class="text-link">清除校准记录</button></dialog>
@@ -139,4 +165,4 @@
  </form>
 </dialog>
 <script src="./access.js?v=1"></script>
-<script src="./crosshair.js?v=1"></script><script src="./engine.js?v=2.2.0-warm-range"></script><script src="./protocol.js?v=2.5.1-red-targets"></script><script src="./targets.js?v=1"></script><script src="./scene.js?v=courtyard1"></script><script src="./app.js?v=streak1"></script></body></html>
+<script src="./crosshair.js?v=1"></script><script src="./engine.js?v=2.2.0-warm-range"></script><script src="./protocol.js?v=2.5.1-red-targets"></script><script src="./targets.js?v=1"></script><script src="./scene.js?v=courtyard1"></script><script src="./app.js?v=yunxiu-notice1"></script></body></html>

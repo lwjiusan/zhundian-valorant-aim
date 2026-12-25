@@ -278,7 +278,7 @@ function harness({duration='quick',mode='fps',raw=true,miss=false,fullscreenEnab
 }
 
 (async()=>{
- const returning=harness({storage:{'zhundian-v2-seen-update':JSON.stringify('2026-12-08')}});
+ const returning=harness({storage:{'zhundian-v2-seen-update':JSON.stringify('2026-12-14')}});
  assert.equal(returning.$('update-notice').open,true);
  const notice=harness();
  assert.equal(notice.$('update-notice').open,true);

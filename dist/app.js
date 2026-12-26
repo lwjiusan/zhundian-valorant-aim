@@ -1000,7 +1000,7 @@ function animation(now){
  if(now>stageUntil)$('stage-toast').classList.remove('show');
  requestAnimationFrame(animation);
 }
-const updateNotice=$('update-notice'),updateNoticeKey=KEY+'-seen-update',updateNoticeVersion='yunxiu-characters-1';
+const updateNotice=$('update-notice'),updateNoticeKey=KEY+'-seen-update',updateNoticeVersion='2026-12-26-range';
 $('update-notice-close').onclick=()=>updateNotice.close();
 updateNotice.addEventListener('close',()=>write(updateNoticeKey,updateNoticeVersion));
 refresh();

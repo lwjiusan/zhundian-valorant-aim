@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101619"><meta name="description" content="无畏契约灵敏度测试。24分钟深入验证，或用20分钟微调常用灵敏度。">
 <meta name="baidu-site-verification" content="codeva-KaKEPMsHsP" />
-<title>准点灵敏度测试</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css?v=notice-1226">
+<title>准点灵敏度测试</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css?v=aim-tip1">
 <script type="importmap">{"imports":{"three":"./trial3d/three.module.js"}}</script></head><body>
 <header class="nav"><a class="brand" href="#home"><span class="brand-mark">⌖</span><b>准点</b><small>ZHUNDIAN</small></a><nav><button data-go="home" class="nav-link active">开始测试</button><button data-go="history" class="nav-link">测试记录 <span id="history-count">0</span></button><button id="method-btn" class="nav-link">测试原理 ↗</button></nav><span class="profile-tag"><i></i> VALORANT PROFILE</span></header>
 <main id="home" class="page">
@@ -83,6 +83,15 @@
     <li><span class="guide-icon guide-track" aria-hidden="true"></span><b>准星跟住橙球</b></li>
     <li><span class="guide-icon" aria-hidden="true"><kbd>空格</kbd></span><b>空格开始 · Esc 暂停</b></li>
    </ul>
+   <aside id="prepare-aim-tip" class="aim-tip" aria-labelledby="prepare-aim-title" hidden>
+    <h3 id="prepare-aim-title">
+     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+      <circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/>
+     </svg>
+     准确率优先，速度其次
+    </h3>
+    <p>建议命中率保持在 <strong>80% 以上</strong>。在稳定命中目标的前提下，尽可能提高射击速度。</p>
+   </aside>
    <details class="prepare-crosshair" id="crosshair-panel">
     <summary><b>导入准星</b><span>可调颜色</span><i id="crosshair-sample" aria-hidden="true"></i></summary>
     <form id="crosshair-form" class="crosshair-form" aria-labelledby="crosshair-label">
@@ -236,7 +245,17 @@
 </dialog>
 <dialog id="info-dialog"><button class="close" aria-label="关闭">×</button><div id="info-content"></div></dialog>
 <dialog id="cal-dialog" aria-labelledby="cal-title"><button class="close" aria-label="关闭">×</button><h2 id="cal-title">鼠标距离校准</h2><p>建议先测量，帮助核对网页位移与实际距离。也可以跳过测量，按填写的 DPI 开始测试。</p><p>在鼠标垫上标记水平的 <b>10厘米</b>。鼠标放在起点，点击开始后单向移至终点，再单击左键。共做3次，不要抬鼠或来回移动。</p><p class="small-note">测量网页位移与实际距离的关系，不会擅自修正游戏数值，也不能单凭它证明网页与游戏完全一致。</p><div id="cal-readout" class="cal-readout">10 <small>cm / 每次</small></div><div id="cal-trials"></div><p id="cal-message" role="status"></p><button id="cal-start" class="primary full">开始第1次测量 →</button><button id="cal-clear" class="text-link">清除校准记录</button></dialog>
-<section id="arena" hidden aria-label="瞄准测试"><canvas id="game" tabindex="0"></canvas><div class="arena-hud"><div class="hud-brand">⌖ <b>准点</b><small id="hud-type">快速测定</small></div><div id="hud-stage">准备</div><div class="hud-right"><span>剩余 <b id="hud-total">03:00</b></span><button id="pause-btn">暂停 Esc</button></div></div><div class="arena-progress"><i id="arena-progress-fill"></i></div><div id="stage-toast" class="stage-toast"><b id="stage-toast-title"></b><span id="stage-toast-desc"></span></div><div class="arena-bottom"><span id="hud-stats">有效射击 0</span><div><b id="hud-instruction">每个目标只点一次，尽量又快又准</b><small>左键 射击 · Esc 暂停 · R 重置视角</small></div><span id="hud-phase">准备 → 分析 → 验证 → 报告</span></div><div id="arena-overlay" role="dialog" aria-labelledby="overlay-title" aria-describedby="overlay-desc"><div class="overlay-card"><div class="eyebrow" id="overlay-kicker">GET READY</div><h2 id="overlay-title">准备好就开始</h2><div id="segment-info" hidden><progress id="segment-meter"></progress><div id="segment-label"></div></div><p id="overlay-desc"></p><div class="overlay-actions"><button id="arena-fullscreen" class="outline" type="button" hidden>进入全屏</button><button id="overlay-action" class="primary" type="button">按空格开始</button></div><div id="segment-warning" role="alert" hidden></div><div class="session-links"><button id="overlay-exit" class="text-link" type="button">保存进度，返回首页</button><button class="text-link" id="copy-status" type="button">复制诊断信息</button></div><pre id="status-details" hidden></pre></div></div><div id="shot-feedback" class="shot-feedback"></div></section><div id="toast" role="status"></div>
+<section id="arena" hidden aria-label="瞄准测试"><canvas id="game" tabindex="0"></canvas><div class="arena-hud"><div class="hud-brand">⌖ <b>准点</b><small id="hud-type">快速测定</small></div><div id="hud-stage">准备</div><div class="hud-right"><span>剩余 <b id="hud-total">03:00</b></span><button id="pause-btn">暂停 Esc</button></div></div><div class="arena-progress"><i id="arena-progress-fill"></i></div><div id="stage-toast" class="stage-toast"><b id="stage-toast-title"></b><span id="stage-toast-desc"></span></div><div class="arena-bottom"><span id="hud-stats">有效射击 0</span><div><b id="hud-instruction">每个目标只点一次，尽量又快又准</b><small>左键 射击 · Esc 暂停 · R 重置视角</small></div><span id="hud-phase">准备 → 分析 → 验证 → 报告</span></div><div id="arena-overlay" role="dialog" aria-labelledby="overlay-title" aria-describedby="overlay-desc"><div class="overlay-card"><div class="eyebrow" id="overlay-kicker">GET READY</div><h2 id="overlay-title">准备好就开始</h2><div id="segment-info" hidden><progress id="segment-meter"></progress><div id="segment-label"></div></div>
+<section id="ready-aim-tip" class="aim-tip" aria-labelledby="ready-aim-title" hidden>
+ <div class="aim-rate">建议命中率<strong>80%<small> 以上</small></strong></div>
+ <div>
+  <h3 id="ready-aim-title">先打准，再打快。</h3>
+  <p>在能稳定命中目标的前提下，尽可能提高射击速度。</p>
+  <p>别为了速度牺牲准确率，也不必刻意追求 100% 命中率。</p>
+  <p>每一档灵敏度都尽量保持相同的测试习惯。</p>
+ </div>
+</section>
+<p id="overlay-desc"></p><div class="overlay-actions"><button id="arena-fullscreen" class="outline" type="button" hidden>进入全屏</button><button id="overlay-action" class="primary" type="button">按空格开始</button></div><div id="segment-warning" role="alert" hidden></div><div class="session-links"><button id="overlay-exit" class="text-link" type="button">保存进度，返回首页</button><button class="text-link" id="copy-status" type="button">复制诊断信息</button></div><pre id="status-details" hidden></pre></div></div><div id="shot-feedback" class="shot-feedback"></div></section><div id="toast" role="status"></div>
 <dialog id="passcode-dialog" class="passcode-dialog" aria-labelledby="passcode-title">
  <h2 id="passcode-title">输入本期口令</h2>
  <p>口令在抖音粉丝群发布，每两天更新一次，换码时间为北京时间 12:00。</p>
@@ -248,4 +267,4 @@
  </form>
 </dialog>
 <script src="./access.js?v=focus2"></script>
-<script src="./crosshair.js?v=sight1"></script><script src="./engine.js?v=classic-bg1"></script><script src="./protocol.js?v=focus2"></script><script src="./targets.js?v=1"></script><script src="./scene.js?v=classic-bg1"></script><script src="./app.js?v=notice-1226"></script></body></html>
+<script src="./crosshair.js?v=sight1"></script><script src="./engine.js?v=classic-bg1"></script><script src="./protocol.js?v=focus2"></script><script src="./targets.js?v=1"></script><script src="./scene.js?v=classic-bg1"></script><script src="./app.js?v=aim-tip1"></script></body></html>

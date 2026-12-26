@@ -133,6 +133,7 @@ function refresh(){
  $('prepare-intro').textContent=resumed?
   '请保持 '+resumed.config.dpi+' DPI。'+(resumed.config.mode==='fps'?'可重新导入准星或调整颜色。':'沿用本场的平面模式。'):
   tune?'选择靶场，填写鼠标 DPI 和常用灵敏度。':'选择靶场，确认鼠标 DPI 后开始测试。';
+ $('prepare-aim-tip').hidden=quick||pendingResume;
  $('original-sens-fields').hidden=!tune;
  $('original-sens').disabled=pendingResume;
  $('prepare-explanation').textContent=quick?'约3分钟操作时长；每段按空格开始，等待及暂停重测时间另计。':'约'+minutes+'分钟包含两次休息。开测前的 5 秒流畅度检测、等待与暂停时间另计。';
@@ -594,6 +595,7 @@ function overlay(title,desc,label,action,kicker='GET READY',chooseDisplay=false)
  showProgress();
  $('arena-overlay').dataset.testing=String(!!probe);
  $('probe-meter').hidden=!probe;
+ $('ready-aim-tip').hidden=true;
  $('probe-result').hidden=true;
  $('probe-actions').hidden=true;
  $('pause-quality').hidden=!active?.config.combat||kicker!=='PAUSED';
@@ -644,7 +646,10 @@ function showArenaReady(result=null){
  const instructions=active.config.combat?'按空格开始。每靶一枪，只有爆头计分。移动靶只跟随头部，不开枪。':warm?'按空格后才出球、计时和判定。先完成独立练习，正式采样另按空格启动。左键每球一次，跟随橙球不用点击。':'按空格后才出球、计时和判定。左键每球一次，跟随橙球不用点击。';
  const startLabel=active.index?'按空格继续挑战':warm?'按空格开始练习':'按空格开始粗筛';
  overlay(result?.bad?'检测到画面卡顿':'准备好，就开打。',instructions,startLabel,()=>acquireAndBegin());
- if(result)showHealth(result);
+ if(result){
+  $('ready-aim-tip').hidden=pendingResume||active.index!==0;
+  showHealth(result);
+ }
  $('overlay-action').focus({preventScroll:true});
 }
 function release(){purpose=null;if(document.pointerLockElement)document.exitPointerLock();}

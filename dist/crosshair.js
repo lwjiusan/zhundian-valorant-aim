@@ -107,7 +107,15 @@ function paint(canvas,profile,width,height){
 }
 
 const defaultPreview={color:'#e8efe8',outline:1,outlineOpacity:.5,dot:0,lines:[{show:true,horizontal:6,vertical:6,thickness:1.5,offset:3,opacity:1}]};
-const api={parse,draw,paint,defaultPreview};
+// A local color choice never rewrites the imported code or its geometry.
+function colorOverride(value){
+ return typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)?value.toLowerCase():null;
+}
+function withColor(profile,value){
+ const color=colorOverride(value);
+ return color?{...(profile??defaultPreview),color}:profile;
+}
+const api={parse,draw,paint,defaultPreview,colorOverride,withColor};
 root.Crosshair=api;
 if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

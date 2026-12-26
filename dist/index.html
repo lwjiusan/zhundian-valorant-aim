@@ -1,9 +1,47 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101619"><meta name="description" content="无畏契约灵敏度测试。24分钟深入验证，或用20分钟微调常用灵敏度。">
 <meta name="baidu-site-verification" content="codeva-KaKEPMsHsP" />
-<title>准点灵敏度测试</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css?v=yunxiu-notice1">
+<title>准点灵敏度测试</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css?v=classic-bg1">
 <script type="importmap">{"imports":{"three":"./trial3d/three.module.js"}}</script></head><body>
 <header class="nav"><a class="brand" href="#home"><span class="brand-mark">⌖</span><b>准点</b><small>ZHUNDIAN</small></a><nav><button data-go="home" class="nav-link active">开始测试</button><button data-go="history" class="nav-link">测试记录 <span id="history-count">0</span></button><button id="method-btn" class="nav-link">测试原理 ↗</button></nav><span class="profile-tag"><i></i> VALORANT PROFILE</span></header>
 <main id="home" class="page">
+ <section class="resume-list" aria-label="未完成的测试">
+  <article id="combat-resume-banner" class="resume-banner" hidden>
+   <div class="resume-main">
+    <div class="resume-title"><span>未完成</span><b id="combat-resume-title"></b></div>
+    <p id="combat-resume-desc"></p>
+   </div>
+   <button class="resume-continue" id="combat-resume-btn">继续测试 <span aria-hidden="true">→</span></button>
+   <button class="resume-restart" id="combat-restart-session">重新测试</button>
+   <button class="text-link" id="combat-discard-session">放弃</button>
+  </article>
+  <article id="combat-tune-resume-banner" class="resume-banner" hidden>
+   <div class="resume-main">
+    <div class="resume-title"><span>未完成</span><b id="combat-tune-resume-title"></b></div>
+    <p id="combat-tune-resume-desc"></p>
+   </div>
+   <button class="resume-continue" id="combat-tune-resume-btn">继续微调 <span aria-hidden="true">→</span></button>
+   <button class="resume-restart" id="combat-tune-restart-session">重新测试</button>
+   <button class="text-link" id="combat-tune-discard-session">放弃</button>
+  </article>
+  <article id="resume-banner" class="resume-banner" hidden>
+   <div class="resume-main">
+    <div class="resume-title"><span>未完成</span><b id="resume-title"></b></div>
+    <p id="resume-desc"></p>
+   </div>
+   <button class="resume-continue" id="resume-btn">继续测试 <span aria-hidden="true">→</span></button>
+   <button class="resume-restart" id="restart-session">重新测试</button>
+   <button class="text-link" id="discard-session">放弃</button>
+  </article>
+  <article id="tune-resume-banner" class="resume-banner" hidden>
+   <div class="resume-main">
+    <div class="resume-title"><span>未完成</span><b id="tune-resume-title"></b></div>
+    <p id="tune-resume-desc"></p>
+   </div>
+   <button class="resume-continue" id="tune-resume-btn">继续微调 <span aria-hidden="true">→</span></button>
+   <button class="resume-restart" id="tune-restart-session">重新测试</button>
+   <button class="text-link" id="tune-discard-session">放弃</button>
+  </article>
+ </section>
 <section class="hero">
  <div class="hero-copy">
   <div class="eyebrow"><i></i>无畏契约 · 鼠标灵敏度测定</div>
@@ -29,15 +67,12 @@
 </section>
 <section class="why"><div class="eyebrow"><i></i> WHY TEST</div><h2>少一点盲改，多一点依据。</h2><p class="section-desc">从你的实际操作出发，找一组值得尝试的设置。</p><div class="feature-grid"><article><svg viewBox="0 0 160 70" aria-hidden="true"><path d="M15 45Q60 2 100 20T145 50" fill="none" stroke="#ff6c77" stroke-dasharray="4 4"/><circle cx="100" cy="20" r="5" fill="#ff6372"/><circle cx="145" cy="50" r="5" fill="#bccacf"/><path d="M15 31v28M1 45h28" stroke="#f0eee7" stroke-width="2"/></svg><h3>第一次，甩到哪里？</h3><p>观察首次落点，是甩过头，还是差一点。</p></article><article><svg viewBox="0 0 160 70" aria-hidden="true"><circle cx="58" cy="35" r="23" stroke="#becbd1" fill="none"/><path d="M58 4v20m0 22v20M27 35h20m22 0h20" stroke="#becbd1" stroke-width="2"/><circle cx="58" cy="35" r="5" fill="#ff6372"/><circle cx="113" cy="44" r="17" fill="none" stroke="#becbd1"/><path d="M113 33v12h9" fill="none" stroke="#becbd1" stroke-width="2"/></svg><h3>够准，也要够快。</h3><p>同时观察命中速度、准确度和修正动作。</p></article><article><div class="ab-illustration"><span>A</span><b>↔</b><span>B</span></div><h3>算出建议，再验证。</h3><p>先估计方向，再用实际操作比较候选。</p></article></div></section>
 <section class="method-strip"><h2>你的建议，是这样来的</h2><div class="method-steps"><div><b>01</b>记录瞄准动作</div><span>→</span><div><b>02</b>算法分析规律</div><span>→</span><div><b>03</b>比较并给出建议</div></div><p>给出优先试用值，并说明把握程度；有效数据不足时建议复测。<button class="text-link" id="home-method">了解方法与边界 ↗</button></p></section>
-<section class="home-finish"><div class="eyebrow">YOUR MOUSE. YOUR SENS.</div><h2>先测一次，再决定怎么调。</h2><div class="finish-options"><button data-start="deep" class="finish-option featured"><span class="finish-icon">≋</span><div><h3>24分钟深入验证</h3><p>更多样本、交叉比较与独立复核</p></div><b>↗</b></button><button data-start="tune" class="finish-option"><span class="finish-icon" aria-hidden="true">±</span><div><h3>20分钟常用灵敏度微调</h3><p>围绕常用灵敏度上下 10% 比较</p></div><b>↗</b></button></div><p class="experiment-note">实验性个人设置工具。推荐针对当前设备、状态和任务，需要到游戏中验证。</p></section><div id="resume-banner" class="resume-banner" hidden><div><b>还有一场未完成的挑战</b><p id="resume-desc"></p></div><button class="outline" id="resume-btn">继续挑战 →</button><button class="text-link" id="discard-session">放弃</button></div>
-<div id="tune-resume-banner" class="resume-banner" hidden><div><b>还有一场未完成的微调</b><p id="tune-resume-desc"></p></div><button class="outline" id="tune-resume-btn">继续微调 →</button><button class="text-link" id="tune-discard-session">放弃</button></div>
-<div id="combat-resume-banner" class="resume-banner" hidden><div><b>还有一场未完成的人物靶深入验证</b><p id="combat-resume-desc"></p></div><button class="outline" id="combat-resume-btn">继续深入验证 →</button><button class="text-link" id="combat-discard-session">放弃</button></div>
-<div id="combat-tune-resume-banner" class="resume-banner" hidden><div><b>还有一场未完成的人物靶微调</b><p id="combat-tune-resume-desc"></p></div><button class="outline" id="combat-tune-resume-btn">继续微调 →</button><button class="text-link" id="combat-tune-discard-session">放弃</button></div>
+<section class="home-finish"><div class="eyebrow">YOUR MOUSE. YOUR SENS.</div><h2>先测一次，再决定怎么调。</h2><div class="finish-options"><button data-start="deep" class="finish-option featured"><span class="finish-icon">≋</span><div><h3>24分钟深入验证</h3><p>更多样本、交叉比较与独立复核</p></div><b>↗</b></button><button data-start="tune" class="finish-option"><span class="finish-icon" aria-hidden="true">±</span><div><h3>20分钟常用灵敏度微调</h3><p>围绕常用灵敏度上下 10% 比较</p></div><b>↗</b></button></div><p class="experiment-note">实验性个人设置工具。推荐针对当前设备、状态和任务，需要到游戏中验证。</p></section>
 </main>
 <main id="prepare" class="page" hidden>
  <div class="prepare-heading">
   <div class="journey" aria-label="测试流程"><span class="on">准备</span><b aria-hidden="true">·</b><span>挑战</span><b aria-hidden="true">·</b><span>报告</span></div>
-  <h1>准备好，就开打。</h1>
+  <h1 id="prepare-title">准备好，就开打。</h1>
   <p id="prepare-intro">确认鼠标 DPI，即可开始测试。</p>
  </div>
  <div class="prepare-grid">
@@ -48,8 +83,8 @@
     <li><span class="guide-icon guide-track" aria-hidden="true"></span><b>准星跟住橙球</b></li>
     <li><span class="guide-icon" aria-hidden="true"><kbd>空格</kbd></span><b>空格开始 · Esc 暂停</b></li>
    </ul>
-   <details class="prepare-crosshair">
-    <summary><b>导入准星</b><span>可选</span></summary>
+   <details class="prepare-crosshair" id="crosshair-panel">
+    <summary><b>导入准星</b><span>可调颜色</span><i id="crosshair-sample" aria-hidden="true"></i></summary>
     <form id="crosshair-form" class="crosshair-form" aria-labelledby="crosshair-label">
  <div class="crosshair-heading"><label id="crosshair-label" for="crosshair-code">准星代码</label><button id="crosshair-reset" type="button" hidden>恢复默认</button></div>
  <div class="crosshair-controls">
@@ -57,24 +92,58 @@
   <button id="crosshair-import" type="submit">导入</button>
  </div>
  <div class="crosshair-preview"><span>准星预览</span><canvas id="crosshair-preview" aria-hidden="true"></canvas></div>
+ <div class="crosshair-heading color-heading">
+  <label for="crosshair-color">准星颜色</label>
+  <button id="crosshair-color-reset" type="button">还原颜色</button>
+ </div>
+ <div class="color-picker">
+  <div class="color-presets" role="group" aria-label="常用准星颜色">
+   <button type="button" data-reticle-color="#ffffff" aria-label="白色" title="白色" style="--swatch:#ffffff"></button>
+   <button type="button" data-reticle-color="#00ff00" aria-label="绿色" title="绿色" style="--swatch:#00ff00"></button>
+   <button type="button" data-reticle-color="#00ffff" aria-label="青色" title="青色" style="--swatch:#00ffff"></button>
+   <button type="button" data-reticle-color="#ffff00" aria-label="黄色" title="黄色" style="--swatch:#ffff00"></button>
+   <button type="button" data-reticle-color="#ff00ff" aria-label="品红" title="品红" style="--swatch:#ff00ff"></button>
+   <button type="button" data-reticle-color="#ff0000" aria-label="红色" title="红色" style="--swatch:#ff0000"></button>
+  </div>
+  <label class="color-custom" title="自定义颜色">
+   <input type="color" id="crosshair-color" aria-label="自定义准星颜色" value="#e8efe8">
+   <span id="crosshair-hex">#E8EFE8</span>
+  </label>
+ </div>
  <p id="crosshair-status" class="input-help" role="status">仅用于第一人称靶场。</p>
 </form>
    </details>
   </section>
   <section class="settings-panel">
    <div class="panel-title"><h2 id="selected-title">深入验证</h2><span id="selected-time">约24分钟</span></div>
-   <div class="appearance" role="group" aria-label="靶场外观" aria-describedby="appearance-help">
-    <b>靶场外观</b>
+   <div class="appearance-caption">
+    <b id="appearance-title">选择靶场</b>
+    <p id="appearance-help"></p>
+   </div>
+   <div class="appearance" role="group" aria-labelledby="appearance-title" aria-describedby="appearance-help">
     <button type="button" data-look="combat" aria-pressed="true">
-     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21v-2l5-3m11 5v-2l-5-3M8 10c0-3 1-5 4-5s4 2 4 5c0 2-2 5-4 5s-4-3-4-5ZM2 8V3h5m10 0h5v5"/></svg>
-     持枪人物
+     <span class="look-preview" aria-hidden="true"></span>
+     <span class="look-copy"><strong>持枪人物</strong><small>瞄准头部 · 连杀反馈</small></span>
+     <span class="look-check" aria-hidden="true"></span>
     </button>
     <button type="button" data-look="classic" aria-pressed="false">
-     <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/></svg>
-     经典红球
+     <span class="look-preview" aria-hidden="true"></span>
+     <span class="look-copy"><strong>经典红球</strong><small>简洁画面 · 专注瞄准</small></span>
+     <span class="look-check" aria-hidden="true"></span>
     </button>
    </div>
-   <p id="appearance-help" class="input-help"></p>
+   <div id="classic-backgrounds" role="group" aria-labelledby="bg-label" hidden>
+    <b id="bg-label">靶场背景</b>
+    <button type="button" data-bg="original" aria-pressed="true"><span aria-hidden="true"></span>原版靶场</button>
+    <button type="button" data-bg="sand" aria-pressed="false"><span aria-hidden="true"></span>暖砂</button>
+    <button type="button" data-bg="mist" aria-pressed="false"><span aria-hidden="true"></span>雾隐青山</button>
+   </div>
+   <div class="range-quality" id="prepare-quality" role="group" aria-label="人物靶画质" hidden>
+    <b>靶场画质</b>
+    <button data-quality="hd" type="button" aria-pressed="true">高清</button>
+    <button data-quality="smooth" type="button" aria-pressed="false">流畅</button>
+    <span>卡顿时可按 Esc 切换</span>
+   </div>
    <div class="form-row"><label for="dpi">鼠标 DPI</label><input id="dpi" type="number" min="100" max="32000" step="1" value="800" inputmode="numeric"></div><div class="dpi-presets" role="group" aria-label="DPI快捷设置"><button data-dpi="400">400</button><button data-dpi="800" class="selected">800</button><button data-dpi="1600">1600</button><button data-dpi="3200">3200</button></div>
    <div id="original-sens-fields" hidden>
     <div class="form-row"><label for="original-sens">常用灵敏度</label><input id="original-sens" type="number" min="0.010" max="9.090" step="0.001" inputmode="decimal" placeholder="例如 0.340" aria-describedby="original-sens-help"></div>
@@ -88,8 +157,9 @@
    <p id="cal-warning" class="notice" role="status" hidden></p>
    <details class="advanced"><summary>更多体验选项</summary><div class="mode-toggle" role="group" aria-label="测试画面"><button data-mode="fps" class="selected">第一人称 · 推荐</button><button data-mode="flat">平面体验</button></div><p id="mode-help">第一人称用于生成可映射到游戏的设置建议。</p><label class="sound-option"><input id="sound" type="checkbox" checked><span id="sound-label">轻量命中音效</span></label></details>
    <button id="prepare-start" class="primary full" aria-describedby="cal-warning">进入靶场</button>
-   <p id="capture-help" class="capture-help">进入后按空格开始。</p>
+   <p id="capture-help" class="capture-help">进入后先检测 5 秒流畅度，再按空格开始。</p>
    <div id="prepare-error" class="notice" role="alert" hidden></div>
+   <button type="button" id="load-classic" class="outline" hidden>改用经典红球</button>
   </section>
  </div>
  <details class="prepare-timeline">
@@ -122,15 +192,15 @@
     </section>
     <section>
      <h3><span>02</span> 全新 3D 地图「云岫庭」</h3>
-     <p>樱花、远山、瀑布环绕中式庭院。新增开火、枪械回弹、人物移动和倒地动画。</p>
+     <p>远山和圆窗围住庭院，瞄准区域留白。准备时可选<strong>高清或流畅</strong>，开测后也能按 Esc 暂停切换。</p>
     </section>
    </div>
    <section class="update-streak">
     <div>
      <h3><span>03</span> 从一杀到五杀，越打越爽</h3>
-     <p>连续爆头，每一杀都有专属音效、徽章和动画。<br><strong>打空或超时，连杀归零。</strong>五杀后也从一杀重新开始。</p>
+     <p>连续爆头时，屏幕下方的羽翼徽章和音效会随连杀数变化。<strong>打空或超时，连杀归零。</strong>五杀后从一杀重新开始。</p>
     </div>
-    <img loading="lazy" src="./notice-badges.webp" alt="从一杀到五杀的五枚连杀徽章" width="1120" height="144">
+    <img loading="lazy" src="./notice-quiet-streak.webp?v=plume2" alt="从一杀到五杀的五档羽翼徽章" width="1120" height="144">
    </section>
    <div class="update-pair">
     <section>
@@ -164,5 +234,5 @@
   <div class="passcode-actions"><button id="passcode-submit" class="primary" type="submit">验证并进入</button><button id="passcode-cancel" class="outline" type="button">取消</button></div>
  </form>
 </dialog>
-<script src="./access.js?v=1"></script>
-<script src="./crosshair.js?v=1"></script><script src="./engine.js?v=2.2.0-warm-range"></script><script src="./protocol.js?v=2.5.1-red-targets"></script><script src="./targets.js?v=1"></script><script src="./scene.js?v=courtyard1"></script><script src="./app.js?v=yunxiu-notice1"></script></body></html>
+<script src="./access.js?v=focus2"></script>
+<script src="./crosshair.js?v=sight1"></script><script src="./engine.js?v=classic-bg1"></script><script src="./protocol.js?v=focus2"></script><script src="./targets.js?v=1"></script><script src="./scene.js?v=classic-bg1"></script><script src="./app.js?v=classic-bg1"></script></body></html>

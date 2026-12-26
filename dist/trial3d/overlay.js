@@ -1,6 +1,6 @@
 import * as T from 'three';
 
-import {renderBadge} from './wings.js?v=yunxiu1';
+import {killSounds,renderBadge} from './wings.js?v=plume2';
 
 // Independent screen-space layers. The rifle is uploaded only once, not
 // repainted to a full-size canvas on every pointer movement.
@@ -57,8 +57,18 @@ export function createOverlay(images,standalone,renderer){
   };
   // Both timed modes use the classic DOM reticle, separate from this scene.
   const reticle=standalone?ui(192,192,5):null;
-  const badge=ui(640,440,3),status=ui(720,106,2),feed=ui(480,238,3),trace=ui(220,140,0);
-  let w,h,scale;
+  const trace=ui(220,140,0);
+  // Pre-render one small atlas. Streaks switch UVs without re-uploading art.
+  const count=killSounds.length,cellW=148,cellH=100,res=2;
+  const badge=ui(cellW*res*count,cellH*res,3);
+  for(let i=0;i<count;i++){
+    renderBadge(badge.ctx,i+1,(i+.5)*cellW*res,cellH*res/2,.62*res);
+  }
+  badge.texture.generateMipmaps=true;
+  badge.texture.minFilter=T.LinearMipmapLinearFilter;
+  badge.texture.repeat.x=1/count;
+  renderer.initTexture(badge.texture);
+  let w,h,scale,badgeY,badgeScale,hiddenHit=-1;
   function place(item,x,y,width,height){
     item.plane.scale.set(2*width/w,2*height/h,1);
     item.plane.position.set(2*x/w-1,1-2*y/h,0);
@@ -74,63 +84,15 @@ export function createOverlay(images,standalone,renderer){
       reticle.texture.needsUpdate=true;
       place(reticle,w/2,h/2,96,96);
     }
-    place(badge,w/2,h*.825,320*scale,220*scale);
-    place(status,w/2,43*scale,360*scale,53*scale);
-    place(feed,w-141*scale,(standalone?132:158)*scale,240*scale,119*scale);
+    badgeScale=.75*Math.min(1.25,Math.max(.8,scale),h/520);
+    badgeY=Math.min(h*.91,h-cellH*badgeScale/2-6);
+    place(badge,w/2,badgeY,cellW*badgeScale,cellH*badgeScale);
   }
   const tc=trace.ctx;
   const beam=tc.createLinearGradient(0,0,220,140);
   beam.addColorStop(0,'#ffefb300');beam.addColorStop(.45,'#ffed92ab');beam.addColorStop(1,'#fff8dc');
   tc.strokeStyle=beam;tc.shadowColor='#ff6510';tc.shadowBlur=10;tc.lineWidth=3.2;
   tc.beginPath();tc.moveTo(3,3);tc.lineTo(218,138);tc.stroke();
-  function polygon(c,color,points){
-    c.beginPath();for(const [x,y] of points)c.lineTo(x,y);
-    c.closePath();c.fillStyle=color;c.fill();
-  }
-  function drawMedal(age,tier){
-    // Only this decorative texture is limited to the preview's 60 Hz.
-    // The final sparkles settle later on the gold tier. Fade in WebGL.
-    const frame=Math.min(tier===5?40:28,Math.floor(age*60/1000));
-    if(badge.tier===tier&&badge.frame===frame)return;
-    badge.tier=tier;
-    badge.frame=frame;
-    badge.ctx.clearRect(0,0,640,440);
-    renderBadge(badge.ctx,tier,320,225,1.58,frame*1000/60,true);
-    badge.texture.needsUpdate=true;
-  }
-  let entries=[];
-  function killFeed(time,tier){
-    entries.unshift({time,tier});
-    entries.length=Math.min(3,entries.length);
-    const c=feed.ctx;
-    c.clearRect(0,0,480,238);
-    entries.forEach((entry,i)=>{
-      c.save();c.translate(0,74*i+6);
-      polygon(c,'#132729ad',[[7,1],[479,1],[479,63],[7,63],[0,32]]);
-      polygon(c,'#429f91dc',[[14,4],[305,4],[285,60],[14,60],[4,32]]);
-      polygon(c,'#d95456ed',[[310,4],[475,4],[475,60],[290,60]]);
-      c.textAlign='center';c.fillStyle='white';c.font='bold 28px "Microsoft YaHei"';
-      c.fillText('你',60,42);
-      c.fillText('爆头',352,42);
-      c.font='bold 24px Arial';c.fillText('×'+entry.tier,434,42);
-      polygon(c,'#fafffa',[[120,23],[162,23],[169,18],[183,18],[183,22],[228,22],[233,26],[254,26],[254,31],[210,31],[217,44],[204,45],[196,32],[176,32],[168,46],[159,46],[162,32],[149,32],[122,42]]);
-      c.restore();
-    });
-    feed.texture.needsUpdate=true;
-  }
-  let lastShots=-1;
-  function statistics(kills,shots){
-    const c=status.ctx;
-    c.clearRect(0,0,720,106);
-    polygon(c,'#10272ad6',[[1,8],[719,8],[677,80],[409,80],[360,101],[311,80],[43,80]]);
-    polygon(c,'#7fe4d5',[[1,8],[338,8],[338,13],[5,13]]);
-    polygon(c,'#ff686a',[[382,8],[719,8],[714,13],[382,13]]);
-    c.fillStyle='#c9e8e2';c.font='bold 26px "Microsoft YaHei"';c.textAlign='center';
-    c.fillText('爆头',112,55);c.fillText('射击',505,55);
-    c.fillStyle='#fff';c.font='bold 42px Arial';c.fillText(kills,210,59);c.fillText(shots,600,59);
-    c.font='bold 38px Arial';c.fillText(shots?Math.round(kills/shots*100)+'%':'—',360,63);
-    status.texture.needsUpdate=true;
-  }
   function draw(renderer,now,shotTime,hitTime,shots,kills,tier,head){
     const elapsed=now-shotTime,age=now-hitTime;
     const uniforms=rifle.material.uniforms;
@@ -154,23 +116,15 @@ export function createOverlay(images,standalone,renderer){
       place(trace,w/2+76*scale,h/2+53*scale,155*scale,104*scale);
       trace.plane.material.opacity=Math.min(1,(31-elapsed)/20);
     }
-    status.plane.visible=standalone&&document.getElementById('task').value!=='track';
-    if(lastShots!==shots){
-      if(standalone)statistics(kills,shots);
-      lastShots=shots;
-    }
-    badge.plane.visible=tier>0&&hitTime>=0&&age<810;
+    // Keep the next target clear even when the player flicks downward.
+    const show=tier>0&&hitTime>=0&&age<610&&badgeY>h*.65;
+    if(show&&head&&Math.abs(dx)<cellW*badgeScale/2+2*head.z
+        &&Math.abs(head.y-badgeY)<cellH*badgeScale/2+2*head.z)hiddenHit=hitTime;
+    badge.plane.visible=show&&hiddenHit!==hitTime;
     if(badge.plane.visible){
-      drawMedal(Math.max(0,age),tier);
-      badge.plane.material.opacity=Math.min(1,(810-age)/220);
+      badge.texture.offset.x=(tier-1)/count;
+      badge.plane.material.opacity=.94*(1-T.MathUtils.smoothstep(age,335,610));
     }
-    if(!tier||hitTime<0)entries.length=0;
-    else if(age<2000&&entries[0]?.time!==hitTime){
-      entries=entries.filter(e=>now-e.time<2000);
-      killFeed(hitTime,tier);
-    }
-    feed.plane.visible=age<2000&&entries.length>0;
-    feed.plane.material.opacity=Math.min(1,(2000-age)/300);
     renderer.render(scene,camera);
   }
   return {resize,draw};

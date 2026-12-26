@@ -65,7 +65,8 @@ class Range{
   }
  }
  draw(time=0){const c=this.ctx,w=this.width,h=this.height,v=this.v;c.clearRect(0,0,w,h);c.fillStyle='#080f14';c.fillRect(0,0,w,h);c.save();c.beginPath();c.rect(v.x,v.y,v.w,v.h);c.clip();const bg=c.createLinearGradient(0,v.y,0,v.y+v.h);bg.addColorStop(0,'#172731');bg.addColorStop(.6,'#273741');bg.addColorStop(1,'#131e25');c.fillStyle=bg;c.fillRect(v.x,v.y,v.w,v.h);
- if(this.mode==='fps'&&!this.preview){this.drawWarmRoom();}
+ if(this.drawBackdrop){this.drawBackdrop();}
+ else if(this.mode==='fps'&&!this.preview){this.drawWarmRoom();}
  else if(this.mode==='fps'){
  this.polygon([{x:-28,y:0,z:3},{x:28,y:0,z:3},{x:28,y:0,z:30},{x:-28,y:0,z:30}],'#29343a');
  this.polygon([{x:-28,y:0,z:28},{x:28,y:0,z:28},{x:28,y:12,z:28},{x:-28,y:12,z:28}],'#35424b');

@@ -251,6 +251,9 @@ function calibrationIssue(cal){
  return null;
 }
 const hasUsableResults=group=>group.n>=2&&group.trials>=8&&group.hits>=3&&group.score>3;
+// The preview and live monitor warn against the same limit as the report.
+const slowFrame=seconds=>seconds>.04;
+const unstableFrames=(frames,slow)=>frames>0&&slow/frames>.08;
 function tuneResult(originalSens,final,fine,best){
  const originalFinal=final.find(group=>group.sens===originalSens);
  const sameStage=originalFinal?final:fine;
@@ -266,7 +269,7 @@ function tuneResult(originalSens,final,fine,best){
 function analysis(session){
  const tune=session.config.duration==='tune',deep=tune||session.config.duration==='deep',finalPhase=deep?'validate':'verify',final=aggregate(session.records.filter(r=>r.phase===finalPhase)),fine=aggregate(session.records.filter(r=>r.phase==='fine')),coarse=aggregate(session.records.filter(r=>r.phase==='coarse'));
  const usable=final.filter(hasUsableResults),best=usable[0]||final[0],second=usable[1],tol=Math.max(3,best?.spread||0,second?.spread||0),near=best?usable.filter(g=>best.score-g.score<=tol).map(g=>g.sens):[];
- const measured=session.records.filter(r=>!['warm','rest'].includes(r.phase)),frames=measured.reduce((n,r)=>n+(r.frames||0),0),slow=measured.reduce((n,r)=>n+(r.slowFrames||0),0),lag=frames>0&&slow/frames>.08,cal=session.config.cal,calBad=!!calibrationIssue(cal);
+ const measured=session.records.filter(r=>!['warm','rest'].includes(r.phase)),frames=measured.reduce((n,r)=>n+(r.frames||0),0),slow=measured.reduce((n,r)=>n+(r.slowFrames||0),0),lag=unstableFrames(frames,slow),cal=session.config.cal,calBad=!!calibrationIssue(cal);
  const enough=usable.length>=2,stable=!!best&&best.spread/Math.max(10,best.score)<.2,raw=session.input.raw===true,conditions=session.config.mode==='fps'&&raw&&!lag&&!calBad,eligible=conditions&&enough,agreement=!deep||fine[0]?.sens===best?.sens;
  const single=eligible&&stable&&!!second&&best.score-second.score>tol&&agreement,preferred=best?.sens??session.model?.candidate??session.start,reference=conditions&&final.length===1&&usable.length===1;
  const finalShots=session.records.filter(r=>r.phase===finalPhase).flatMap(r=>(r.trials||[]).filter(t=>!t.adaptation&&!t.censored)),corrections=finalShots.filter(t=>t.reversals>=2).length/Math.max(1,finalShots.length),observe=session.records.filter(r=>r.trackTime>0&&!['warm','rest'].includes(r.phase)),trackTime=observe.reduce((s,r)=>s+r.trackTime,0);
@@ -281,5 +284,5 @@ function targetAngles(originYaw,originPitch,dx,dy,maxPitch=.22){
 }
 const pathCache=new Map();
 function trackingPath(t,seed){let points=pathCache.get(seed);if(!points){const r=rng(seed);points=[{x:0,y:0}];for(let i=1;i<55;i++)points.push({x:(r()-.5)*.50,y:(r()-.5)*.10});if(pathCache.size>64)pathCache.delete(pathCache.keys().next().value);pathCache.set(seed,points);}const interval=1.15,k=Math.floor(Math.max(0,t)/interval),u=(Math.max(0,t)%interval)/interval,s=u*u*(3-2*u),a=points[k%points.length],b=points[(k+1)%points.length];return{yaw:a.x+(b.x-a.x)*s,pitch:a.y+(b.y-a.y)*s};}
-const api={VERSION,YAW,mean,median,mad,rng,shuffle,roundSens,fromCm,cm360,create,blocks,redTargetSampler,firstMovement,fitGain,recordMetrics,aggregate,refineValues,advance,comparisonStages,durationSeconds,tuneSettings,kindAt,calibrationIssue,analysis,trackingPath,targetAngles};root.Protocol=api;if(typeof module!=='undefined')module.exports=api;
+const api={VERSION,YAW,mean,median,mad,rng,shuffle,roundSens,fromCm,cm360,create,blocks,redTargetSampler,firstMovement,fitGain,recordMetrics,aggregate,refineValues,advance,comparisonStages,durationSeconds,tuneSettings,kindAt,calibrationIssue,hasUsableResults,slowFrame,unstableFrames,analysis,trackingPath,targetAngles};root.Protocol=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

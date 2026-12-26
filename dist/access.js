@@ -75,14 +75,15 @@
   }
 
   window.ZhundianAccess = {
-    start(config, onSession, onError) {
+    start(config, onSession, onError, isCurrent = () => true) {
       return (async () => {
         const { response, data } = await post('session', config);
+        if (!isCurrent()) return null;
         if (response.ok) return data;
         if (response.status === 401) return askForCode(config);
         throw Error(data.error);
       })().then(session => {
-        if (session) onSession(session);
+        if (session && isCurrent()) onSession(session);
       }).catch(onError);
     }
   };

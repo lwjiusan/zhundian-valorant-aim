@@ -1,7 +1,7 @@
 import * as T from 'three';
-import {buildStage} from './stage.js?v=yunxiu1';
-import {createOverlay} from './overlay.js?v=streak1';
-import {killSounds,killTier} from './wings.js?v=yunxiu1';
+import {buildStage} from './stage.js?v=quiet1';
+import {createOverlay} from './overlay.js?v=plume3';
+import {killSounds,killTier} from './wings.js?v=plume2';
 
 const el=id=>document.getElementById(id);
 const standalone=!!el('view');
@@ -13,40 +13,75 @@ const scene=new T.Scene();
 const camera=new T.PerspectiveCamera(65,16/9,.03,180);
 camera.position.y=1.65;
 camera.rotation.order='YXZ';
-const support=buildStage(scene,renderer);
+const support=buildStage(scene);
 const art={},clips={};
-async function loadFrame(name){
+async function loadFrame(name,signal){
+  if(art[name])return;
   const img=new Image();
-  img.src=new URL(name+'.png',import.meta.url).href;
-  await img.decode();
-  art[name]=img;
+  const cancel=()=>img.removeAttribute('src');
+  signal?.addEventListener('abort',cancel,{once:true});
+  try{
+    img.src=new URL(name+'.png',import.meta.url).href;
+    await img.decode();
+    if(!signal?.aborted)art[name]=img;
+  }finally{
+    signal?.removeEventListener('abort',cancel);
+  }
 }
-const decoder=new OfflineAudioContext(1,1,48000);
-async function loadSample(name){
-  const resp=await fetch(new URL(name+'.wav?single=2',import.meta.url));
-  clips[name]=await decoder.decodeAudioData(await resp.arrayBuffer());
+// Audio is optional. A blocked request or unsupported decoder must never
+// delay entry or prevent the next target from spawning.
+let soundsLoading;
+export function loadSounds(){
+  if(soundsLoading)return;
+  const missing=['miss',...killSounds].filter(name=>!clips[name]);
+  if(!missing.length)return;
+  let decoder;
+  try{decoder=new OfflineAudioContext(1,1,48000);}catch{return;}
+  soundsLoading=Promise.all(missing.map(async name=>{
+    for(const ext of ['.flac','.wav?single=2']){
+      try{
+        const response=await fetch(new URL(name+ext,import.meta.url),{signal:AbortSignal.timeout?.(10000),priority:'low'});
+        if(!response.ok)continue;
+        clips[name]=await decoder.decodeAudioData(await response.arrayBuffer());
+        return;
+      }catch{/* Retry using the original WAV, then continue silently. */}
+    }
+  })).finally(()=>{soundsLoading=null;});
 }
 const steps=Array.from({length:5},(_,i)=>'step'+i);
 const recoil=Array.from({length:5},(_,i)=>'weapon/'+i);
 const deaths=Array.from({length:7},(_,i)=>'down'+i);
 const frames=['stand',...steps,...deaths];
-await Promise.all([
-  ...recoil.map(loadFrame),
-  ...frames.map(name=>loadFrame('actors/'+name)),
-  ...['miss',...killSounds].map(loadSample)
-]);
-const overlay=createOverlay(art,standalone,renderer);
+const images=[...recoil,...frames.map(name=>'actors/'+name)];
+let overlay,CombatRange;
 const poses={};
-for(const name of frames){
-  const map=new T.Texture(art['actors/'+name]);
-  map.colorSpace=T.SRGBColorSpace;
-  map.needsUpdate=true;
-  renderer.initTexture(map);
-  poses[name]=map;
+// Keep successful decodes for retry. Keep fallible image requests outside
+// module evaluation so a bad response does not permanently poison import().
+export async function prepareResources(progress=()=>{},signal){
+  if(overlay||signal?.aborted)return;
+  let completed=0;
+  progress(completed,images.length);
+  await Promise.all(images.map(async name=>{
+    await loadFrame(name,signal);
+    if(!signal?.aborted)progress(++completed,images.length);
+  }));
+  if(signal?.aborted)return;
+  for(const name of frames){
+    const map=new T.Texture(art['actors/'+name]);
+    map.colorSpace=T.SRGBColorSpace;
+    map.needsUpdate=true;
+    renderer.initTexture(map);
+    poses[name]=map;
+  }
+  actor.material.map=poses.stand;
+  overlay=createOverlay(art,standalone,renderer);
+  // A timed-out script can still finish importing after a retry. Only
+  // advertise the constructor that actually prepared the active assets.
+  if(!standalone)window.CombatRange=CombatRange;
 }
 const bot=new T.Group();
 scene.add(bot);
-const actor=new T.Sprite(new T.SpriteMaterial({map:poses.stand,transparent:true,alphaTest:.015,depthWrite:false}));
+const actor=new T.Sprite(new T.SpriteMaterial({transparent:true,alphaTest:.015,depthWrite:false}));
 actor.center.set(32/64,1-44/128);
 actor.renderOrder=3;
 bot.add(actor);
@@ -95,13 +130,17 @@ const screenHead=new T.Vector3();
 const toHead=new T.Vector3();
 const aimDir=new T.Vector3();
 const bodyHeight=67,headRadius=5.5;
-function viewport(width,height,horizontalFov){
+function viewport(width,height,horizontalFov,quality='hd'){
   viewW=Math.min(width,height*16/9);
   viewH=viewW*9/16;
   focal=viewW/(2*Math.tan(T.MathUtils.degToRad(horizontalFov)*.5));
   camera.fov=T.MathUtils.radToDeg(2*Math.atan(viewH/(2*focal)));
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+  // Scale only the drawing buffer. All aiming, the DOM reticle and the
+  // rifle cutout use the original CSS viewport and the same field of view.
+  const limit=quality==='smooth'?1440:2880;
+  const ratio=Math.min(devicePixelRatio,quality==='smooth'?1:1.7,limit/Math.max(width,height*16/9));
+  if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
   renderer.setSize(width,height,false);
   renderer.setViewport((width-viewW)/2,(height-viewH)/2,viewW,viewH);
   renderer.setScissor((width-viewW)/2,(height-viewH)/2,viewW,viewH);
@@ -138,8 +177,10 @@ function placeMeasured(t){
 }
 function playShot(hit){
   if(!audio||(standalone&&!el('sound').checked))return;
+  const buffer=clips[hit?killSounds[streakTier-1]:'miss'];
+  if(!buffer)return;
   const sample=audio.createBufferSource();
-  sample.buffer=clips[hit?killSounds[streakTier-1]:'miss'];
+  sample.buffer=buffer;
   const volume=audio.createGain();
   volume.gain.value=.72;
   sample.connect(volume).connect(audio.destination);
@@ -181,6 +222,8 @@ function draw(now){
   overlay.draw(renderer,now,shotTime,hitTime,shots,kills,streakTier,visible?screenHead:null);
 }
 if(standalone){
+  loadSounds();
+  await prepareResources();
   const menu=document.querySelector('main');
   const size=()=>viewport(innerWidth,innerHeight,Aim.FOV);
   // Untimed preview. Use the same sampler, mouse transfer function and hit
@@ -260,8 +303,8 @@ if(standalone){
   el('start').textContent='进入靶场';
   requestAnimationFrame(renderFrame);
 }else{
-  window.CombatRange=class {
-    constructor(crosshair){
+  CombatRange=class {
+    constructor(crosshair,quality='hd'){
       const old=el('game');
       canvas.id='game';
       canvas.tabIndex=0;
@@ -270,23 +313,33 @@ if(standalone){
       old.replaceWith(canvas);
       this.canvas=canvas;
       this.mode='fps';
+      this.quality=quality;
+      support.setQuality(quality);
       this.reticle=window.mountReticle(canvas,crosshair);
       shots=kills=streakTier=0;
       this.reset();
     }
     resize(){
+      this.idleFrame=false;
       const bounds=canvas.getBoundingClientRect();
       this.width=bounds.width||innerWidth;
       this.height=bounds.height||innerHeight;
-      viewport(this.width,this.height,Aim.FOV);
+      viewport(this.width,this.height,Aim.FOV,this.quality);
       this.v={x:(this.width-viewW)/2,y:(this.height-viewH)/2,w:viewW,h:viewH};
       this.f=focal;
     }
     reset(){
+      this.idleFrame=false;
       Aim.Range.prototype.reset.call(this);
       shotTime=hitTime=-5000;
       prevX=null;
       stride=0;
+    }
+    setQuality(quality){
+      if(this.quality===quality)return;
+      this.quality=quality;
+      support.setQuality(quality);
+      this.resize();
     }
     move(dx,dy){Aim.Range.prototype.move.call(this,dx,dy);}
     aimError(target){return Aim.Range.prototype.aimError.call(this,target);}
@@ -297,6 +350,10 @@ if(standalone){
       recordShot(performance.now(),hit);
     }
     draw(now){
+      // Ready, rest and pause screens only need a new frame on entry/resize.
+      const idle=!this.targets.length&&!el('arena-overlay').hidden;
+      if(idle&&this.idleFrame)return;
+      this.idleFrame=idle;
       camera.rotation.set(-this.pitch,-this.yaw,0,'YXZ');
       const t=this.targets[0];
       bot.visible=shadow.visible=!!t;

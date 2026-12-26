@@ -854,7 +854,7 @@ html:has(#update-notice[open]){overflow:hidden}
 .range-quality button[aria-pressed="true"]{background:#284240;border-color:#79bdb1;color:#d5fff5}
 .range-quality span{font-size:clamp(13px,.87vw,19px);color:#abc1cd;margin-left:.3em}
 #pause-quality{justify-content:center;font-size:16px;margin:18px auto}
-#prepare-error[hidden]+#load-classic{display:none}
+#load-classic[hidden]{display:none}
 #load-classic{width:100%;margin-top:10px}
 #probe-result[data-bad="true"]:not([hidden])~#pause-quality [data-quality="smooth"][aria-pressed="false"]{border-color:#f4cb81;color:#ffdda2}
 #probe-result[data-bad="true"]:not([hidden])~#pause-quality [data-quality="smooth"][aria-pressed="false"]::after{content:" · 推荐"}
@@ -946,10 +946,10 @@ html:has(#update-notice[open]){overflow:hidden}
 #prepare .appearance button:disabled{cursor:default}
 #prepare .appearance button:disabled[aria-pressed="false"]{opacity:.55}
 .character-look :is(.guide-click,.guide-track)::before{
- width:52%;height:76%;background:transparent url('./trial3d/actors/stand.png') center 42% / 230% auto no-repeat;
+ width:52%;height:76%;background:transparent url('./trial3d/actors/stand.png?v=frames1') center 42% / 230% auto no-repeat;
  border:none;border-radius:0;box-shadow:none;transform:none;
 }
-.character-look .guide-track::before{background-image:url('./trial3d/actors/step1.png')}
+.character-look .guide-track::before{background-image:url('./trial3d/actors/step1.png?v=frames1')}
 .character-look :is(.guide-click,.guide-track)::after{
  content:"";position:absolute;top:13%;left:50%;
  width:22%;aspect-ratio:1;transform:translateX(-50%);

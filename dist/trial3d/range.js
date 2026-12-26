@@ -5,29 +5,14 @@ import {killSounds,killTier} from './wings.js?v=plume2';
 
 const el=id=>document.getElementById(id);
 const standalone=!!el('view');
-const canvas=el('view')||document.createElement('canvas');
-const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});
-renderer.autoClear=false;
-renderer.setClearColor(0x08121a);
+// The client creates the real WebGL context before fetching any 3D assets.
+// A canceled import cannot attach a canvas or replace an active range.
+let canvas,renderer,support;
 const scene=new T.Scene();
 const camera=new T.PerspectiveCamera(65,16/9,.03,180);
 camera.position.y=1.65;
 camera.rotation.order='YXZ';
-const support=buildStage(scene);
-const art={},clips={};
-async function loadFrame(name,signal){
-  if(art[name])return;
-  const img=new Image();
-  const cancel=()=>img.removeAttribute('src');
-  signal?.addEventListener('abort',cancel,{once:true});
-  try{
-    img.src=new URL(name+'.png',import.meta.url).href;
-    await img.decode();
-    if(!signal?.aborted)art[name]=img;
-  }finally{
-    signal?.removeEventListener('abort',cancel);
-  }
-}
+const clips={};
 // Audio is optional. A blocked request or unsupported decoder must never
 // delay entry or prevent the next target from spawning.
 let soundsLoading;
@@ -49,35 +34,59 @@ export function loadSounds(){
   })).finally(()=>{soundsLoading=null;});
 }
 const steps=Array.from({length:5},(_,i)=>'step'+i);
-const recoil=Array.from({length:5},(_,i)=>'weapon/'+i);
+const recoil=Array.from({length:4},(_,i)=>'weapon/'+(i+1));
 const deaths=Array.from({length:7},(_,i)=>'down'+i);
-const frames=['stand',...steps,...deaths];
-const images=[...recoil,...frames.map(name=>'actors/'+name)];
 let overlay,CombatRange;
 const poses={};
-// Keep successful decodes for retry. Keep fallible image requests outside
-// module evaluation so a bad response does not permanently poison import().
-export async function prepareResources(progress=()=>{},signal){
-  if(overlay||signal?.aborted)return;
-  let completed=0;
-  progress(completed,images.length);
-  await Promise.all(images.map(async name=>{
-    await loadFrame(name,signal);
-    if(!signal?.aborted)progress(++completed,images.length);
-  }));
-  if(signal?.aborted)return;
-  for(const name of frames){
-    const map=new T.Texture(art['actors/'+name]);
-    map.colorSpace=T.SRGBColorSpace;
-    map.needsUpdate=true;
-    renderer.initTexture(map);
-    poses[name]=map;
-  }
+
+function makePose(image){
+  const map=new T.Texture(image);
+  map.colorSpace=T.SRGBColorSpace;
+  map.needsUpdate=true;
+  renderer.initTexture(map);
+  return map;
+}
+export function prepareResources(surface,gun,stand){
+  if(overlay)return;
+  canvas=surface;
+  renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});
+  renderer.autoClear=false;
+  renderer.setClearColor(0x08121a);
+  support=buildStage(scene);
+  poses.stand=makePose(stand);
   actor.material.map=poses.stand;
-  overlay=createOverlay(art,standalone,renderer);
-  // A timed-out script can still finish importing after a retry. Only
-  // advertise the constructor that actually prepared the active assets.
+  overlay=createOverlay(gun,standalone,renderer);
   if(!standalone)window.CombatRange=CombatRange;
+}
+
+// Never hold up the test for effects. Switch each animation on only when
+// the entire sequence is ready. A failed sequence keeps its static fallback.
+export async function loadAnimations(loadImage){
+  const groups=[
+    {names:recoil,apply:images=>overlay.setRecoil(images)},
+    ...[steps,deaths].map(frames=>({
+      names:frames.map(name=>'actors/'+name),
+      apply:images=>{
+        const textures=images.map(makePose);
+        frames.forEach((name,i)=>{poses[name]=textures[i];});
+      }
+    }))
+  ];
+  const queue=groups.flatMap(group=>{
+    group.images=new Array(group.names.length);
+    group.remaining=group.names.length;
+    return group.names.map((name,index)=>async()=>{
+      const image=await loadImage(name);
+      group.images[index]=image;
+      if(--group.remaining===0)group.apply(group.images);
+    });
+  });
+  async function worker(){
+    while(queue.length){
+      try{await queue.shift()();}catch{/* Optional effects must never block aiming. */}
+    }
+  }
+  await Promise.all(Array.from({length:4},worker));
 }
 const bot=new T.Group();
 scene.add(bot);
@@ -154,7 +163,7 @@ function placeBot(x,y,z,unit,tracking=false){
     if(Math.abs(delta)>.0001)face=delta>0?-1:1;
     stride=(stride+Math.abs(delta)/(unit*10))%8;
     const k=[0,1,2,3,4,3,2,1][Math.floor(stride)];
-    actor.material.map=Math.abs(delta)>.00001?poses[steps[k]]:poses.stand;
+    actor.material.map=Math.abs(delta)>.00001&&poses[steps[k]]?poses[steps[k]]:poses.stand;
     prevX=x;
   }else{
     face=1;prevX=null;actor.material.map=poses.stand;
@@ -202,7 +211,7 @@ function recordShot(now,hit){
 }
 function draw(now){
   const age=Math.max(0,now-hitTime);
-  fallen.visible=age<305;
+  fallen.visible=age<305&&!!poses.down0;
   if(fallen.visible){
     fallen.material.map=poses[deaths[Math.min(6,Math.floor(age*.03))]];
     fallen.material.opacity=Math.min(1,(305-age)/86);
@@ -223,7 +232,14 @@ function draw(now){
 }
 if(standalone){
   loadSounds();
-  await prepareResources();
+  const image=async name=>{
+    const img=new Image();
+    img.src=new URL(name+'.png',import.meta.url).href;
+    await img.decode();
+    return img;
+  };
+  prepareResources(el('view'),...await Promise.all(['weapon/0','actors/stand'].map(image)));
+  loadAnimations(image);
   const menu=document.querySelector('main');
   const size=()=>viewport(innerWidth,innerHeight,Aim.FOV);
   // Untimed preview. Use the same sampler, mouse transfer function and hit

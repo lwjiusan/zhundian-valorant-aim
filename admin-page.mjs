@@ -75,7 +75,12 @@ const dashboard = `
   <div class="note">中断为超过 30 分钟无活动且尚未完成的测试，续测后会更新。平均有效时长按已完成测试计算，扣除休息时间。</div>
  </section>
  <section id="health" class="page" hidden>
-   <div class="grid"><article class="card"><h2>异常次数</h2><div id="issues"></div></article><article class="card"><h2>浏览器分布</h2><div id="agents"></div></article></div>
+   <div class="grid failures">
+    <article class="card"><h2>人物靶加载失败</h2><div id="load-errors"></div></article>
+    <article class="card"><h2>口令服务异常</h2><div id="auth-errors"></div></article>
+   </div>
+   <div class="note" id="detail-note"></div>
+   <div class="grid detail"><article class="card"><h2>全部异常次数</h2><div id="issues"></div></article><article class="card"><h2>全部异常的浏览器分布</h2><div id="agents"></div></article></div>
    <article class="card detail"><h2>报告质量</h2><div id="quality"></div></article>
    <div class="note">统计的是页面能成功上报的异常次数。同一次测试可能发生多次异常，离线或页面未加载时可能漏报。</div>
  </section>
@@ -93,8 +98,8 @@ export function adminPage(owner, preview) {
   const markup = `<!doctype html><html lang="zh-CN"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="robots" content="noindex,nofollow"><title>准点 · 数据中心</title>
-    <link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/console.css?v=1">
-    <script src="/console.js?v=1" defer></script></head>
+    <link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/console.css?v=2">
+    <script src="/console.js?v=2" defer></script></head>
     <body class="${owner?'owner':'gate'}">${preview ? '<div class="preview">本地预览 · 测试数据仅来自本机，服务请求来自正式站历史快照</div>' : ''}
     ${owner ? dashboard : login}</body></html>`;
   return new Response(markup, {headers:{

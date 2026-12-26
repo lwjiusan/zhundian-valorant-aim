@@ -4,7 +4,7 @@ import {killSounds,renderBadge} from './wings.js?v=plume2';
 
 // Independent screen-space layers. The rifle is uploaded only once, not
 // repainted to a full-size canvas on every pointer movement.
-export function createOverlay(images,standalone,renderer){
+export function createOverlay(gun,standalone,renderer){
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,0,10);
   camera.position.z=1;
   const create=(material,order)=>{
@@ -15,12 +15,14 @@ export function createOverlay(images,standalone,renderer){
     return obj;
   };
   const params={depthTest:false,depthWrite:false,transparent:true};
-  const weapons=Array.from({length:5},(_,i)=>{
-    const t=new T.Texture(images['weapon/'+i]);
+  function texture(image){
+    const t=new T.Texture(image);
     t.needsUpdate=true;
     renderer.initTexture(t);
     return t;
-  });
+  }
+  let weapons=[texture(gun)];
+  function setRecoil(images){weapons=[weapons[0],...images.map(texture)];}
   const rifle=create(new T.ShaderMaterial({
     ...params,
     uniforms:{screen:{value:new T.Vector2()},hole:{value:new T.Vector3(-100,-100,0)},art:{value:weapons[0]}},
@@ -99,7 +101,7 @@ export function createOverlay(images,standalone,renderer){
     // First four distinct recorded poses at 6.525, 6.558, 6.592 and 6.625.
     const frame=elapsed<33?1:elapsed<66?2:elapsed<99?3:elapsed<133?4:0;
     const tail=elapsed<133?0:Math.max(0,1-(elapsed-133)/125)**2;
-    uniforms.art.value=weapons[frame];
+    uniforms.art.value=weapons[frame]||weapons[0];
     const left=w/2+(60+7*tail)*scale,top=h/2+(17+4*tail)*scale;
     // Fill the right edge on ultrawide displays without changing the FOV.
     const wid=Math.max(732*scale,w-left+2),hei=430*scale;
@@ -127,5 +129,5 @@ export function createOverlay(images,standalone,renderer){
     }
     renderer.render(scene,camera);
   }
-  return {resize,draw};
+  return {resize,draw,setRecoil};
 }

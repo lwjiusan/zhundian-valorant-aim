@@ -41,6 +41,11 @@
   const looks = {combat:'持枪人物',classic:'经典红球'};
   const browser = {chrome:'Chrome',edge:'Edge',firefox:'Firefox',safari:'Safari',other:'其他'};
   const issues = {load:'人物靶加载失败',auth:'口令服务异常',lag:'画面卡顿',capture:'鼠标捕获失败',storage:'存档失败'};
+  const failures = {
+    load:{load_timeout:'加载超时',load_webgl:'无法启动 WebGL 2',load_module:'靶场脚本加载失败',
+      load_image:'图片下载或解码失败',load_render:'场景初始化失败',load_unknown:'其他加载错误'},
+    auth:{auth_timeout:'请求超时',auth_network:'网络连接失败',auth_http:'服务返回错误',auth_response:'响应内容异常'}
+  };
   let period='today', current, month, kind, timer, inFlight, page, csv;
   const nav = all('nav a');
   function selectPage() {
@@ -85,6 +90,43 @@
     if(!count) add(el,'div',hasData()?'所选时段暂无记录':'所选时段未采集数据','note');
   }
   const hasData = () => current.since!=null && stamp(current.since).slice(0,10)<=current.daily.at(-1).date;
+  function affected(key) {
+    const details=current.errorDetails;
+    if (!details?.since || stamp(details.since).slice(0,10)>current.daily.at(-1).date) return null;
+    const keys=key==='either'?['load','auth']:[key];
+    const partial=keys.some(k=>details.covered[k]<current.errors[k]);
+    const visits=details.affected[key];
+    // Failures from before the upgrade lack visit-level data.
+    if (partial && !visits) return null;
+    return (partial?'至少 ':'')+fmt(visits);
+  }
+  function renderFailures() {
+    const details=current.errorDetails;
+    for (const [key,labels] of Object.entries(failures)) {
+      const panel=$(key+'-errors'), n=current.errors[key];
+      panel.replaceChildren();
+      const summary=add(panel,'div',null,'failure-counts');
+      for (const [number,label] of [[hasData()?fmt(n):'—','次异常'],[affected(key)??'—','受影响访次']]) {
+        const item=add(summary,'span');
+        add(item,'b',number);item.append(label);
+      }
+      if (!n) {
+        add(panel,'div',hasData()?'所选时段暂无异常':'所选时段未采集数据','note');
+        continue;
+      }
+      const reasons=details?.reasons||{};
+      const counts=Object.fromEntries(Object.keys(labels).filter(k=>reasons[k]).map(k=>[k,reasons[k]]));
+      const missing=n-Object.values(counts).reduce((a,b)=>a+b,0);
+      if (missing>0) counts.unreported=missing;
+      const names={...labels,unreported:'未记录原因（含旧版）'};
+      const ordered=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]);
+      bars(add(panel,'div'),Object.fromEntries(ordered.map(k=>[k,names[k]])),counts,'hot');
+    }
+    const visits=affected('either');
+    set('detail-note', (visits==null?'':'以上两类异常合计影响 '+visits+' 访次。')+
+      (details?.since?'受影响访次从 '+stamp(details.since).slice(0,16)+' 起按北京时间每天去重，跨日累加。':'尚无访次去重记录。')+
+      '同一访次反复失败会增加异常次数。早期记录只保留次数。');
+  }
   function metric(id,value,note,available=hasData()) {
     set(id,available ? value : '—');
     set(id+'-note',available ? note : '该时段暂无统计');
@@ -118,8 +160,11 @@
     $('alerts').replaceChildren();
     for(const [key,name] of [...Object.entries(issues),['unreliable','无可靠推荐']]) {
       const n=key==='unreliable'?t.unreliable:errors[key];
-      pair($('alerts'),name,hasData()?fmt(n):'—',n?'hot':'');
+      const visits=n && Object.hasOwn(failures,key) ? affected(key) : null;
+      const detail=visits==null?fmt(n):fmt(n)+' 次 · '+visits+' 访次';
+      pair($('alerts'),name,hasData()?detail:'—',n?'hot':'');
     }
+    renderFailures();
     bars($('issues'),issues,errors,'hot');
     bars($('agents'),browser,errorsByBrowser);
     bars($('quality'),{ok:'有可靠推荐',bad:'无可靠推荐'},{ok:t.finished-t.unreliable,bad:t.unreliable});

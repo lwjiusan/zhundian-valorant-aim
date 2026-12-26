@@ -20,6 +20,7 @@ function setup(t) {
   };
   let store = new StatsStore(sql);
   return {
+    db,
     get queries() { return queries; },
     count(table) { return db.prepare('SELECT count(*) AS total FROM ' + table).get().total; },
     restart() { store = new StatsStore(sql); },
@@ -37,6 +38,7 @@ test('a new dashboard has no fictitious history, not even a collection start', t
   assert.equal(blank.daily[0].date, '2026-12-02');
   assert.equal(blank.daily[29].date, '2026-12-31');
   assert.equal(blank.since, null);
+  assert.equal(blank.errorDetails.since, null);
   assert.equal(blank.totalFinished, 0);
   assert(blank.daily.every(row => row.visits === 0));
   s.record('visit', 700);
@@ -127,6 +129,63 @@ test('count error events by category and browser without creating sessions', t =
   assert.equal(v.errorsByBrowser.edge, 2);
   assert.equal(v.errorsByBrowser.chrome, 4);
   assert.equal(v.totals.starts, 0);
+  assert.deepEqual(v.errorDetails.affected, {load:1, auth:1, either:1});
+  assert.deepEqual(v.errorDetails.covered, {load:2, auth:1});
+  assert.equal(Object.values(v.errorDetails.reasons).reduce((a,b)=>a+b), 0);
+});
+
+test('daily failure deduplication survives restarts and resets at Shanghai midnight', t => {
+  const s = setup(t);
+  s.record('visit');
+  s.record('error', 10, {error:'load', reason:'load_webgl'});
+  s.restart();
+  s.record('error', 20, {error:'load', reason:'load_webgl'});
+  s.record('error', 30, {error:'load', reason:'load_timeout'});
+  s.record('error', 40, {error:'auth', reason:'auth_network'});
+  s.record('error', 50, {visit:'v2', error:'auth', reason:'auth_response'});
+  const first = s.view(60);
+  assert.equal(first.errorDetails.since, noon);
+  assert.deepEqual(first.errorDetails.affected, {load:1, auth:2, either:2});
+  assert.deepEqual(first.errorDetails.covered, {load:3, auth:2});
+  assert.equal(first.errorDetails.reasons.load_webgl, 2);
+  assert.equal(first.errorDetails.reasons.load_timeout, 1);
+  assert.equal(first.errorDetails.reasons.auth_network, 1);
+  assert.equal(first.errorDetails.reasons.auth_response, 1);
+  assert.equal(s.count('stats_affected'), 2);
+  const midnight = 720 * minute;
+  assert.deepEqual(s.view(midnight,1,1).errorDetails, first.errorDetails);
+  assert.equal(s.count('stats_affected'), 0);
+  s.record('error', midnight, {error:'load', reason:'load_module'});
+  assert.deepEqual(s.view(midnight).errorDetails.affected, {load:1, auth:0, either:1});
+  const week = s.view(midnight,7).errorDetails;
+  assert.deepEqual(week.affected, {load:2, auth:2, either:3});
+  assert.equal(week.reasons.load_module, 1);
+  assert.equal(s.view(31 * day,30).errorDetails.affected.either, 0);
+});
+
+test('pre-upgrade daily counters remain usable without inferring any affected visits or causes', t => {
+  const s = setup(t);
+  s.record('visit');
+  s.record('error', 0, {error:'load'});
+  const legacy = JSON.parse(s.db.prepare('SELECT counts FROM stats_days').get().counts);
+  delete legacy.details;
+  s.db.prepare('UPDATE stats_days SET counts=?').run(JSON.stringify(legacy));
+  s.db.exec('DROP TABLE stats_affected; DROP TABLE stats_detail_start');
+  s.restart();
+  const before = s.view(minute);
+  assert.equal(before.errorDetails.since, null);
+  assert.equal(before.errors.load, 1);
+  assert.equal(before.errorDetails.affected.load, 0);
+  assert.equal(before.errorDetails.covered.load, 0);
+  s.record('error', 2 * minute, {error:'load', reason:'load_image'});
+  const updated = s.view(3 * minute);
+  assert.equal(updated.since, noon);
+  assert.equal(updated.errorDetails.since, noon + 2 * minute);
+  assert.equal(updated.totals.visits, 1);
+  assert.equal(updated.errors.load, 2);
+  assert.equal(updated.errorDetails.covered.load, 1);
+  assert.equal(updated.errorDetails.affected.load, 1);
+  assert.equal(updated.errorDetails.reasons.load_image, 1);
 });
 
 test('daily retention expires temporary IDs, lifetime completions and start time persist', t => {

@@ -1,0 +1,11 @@
+# Only the versioned public range assets may skip browser revalidation.
+/trial3d/range.min.js
+  Cache-Control: public, max-age=604800
+/trial3d/actors/*
+  Cache-Control: public, max-age=604800
+/trial3d/weapon/*
+  Cache-Control: public, max-age=604800
+/trial3d/*.flac
+  Cache-Control: public, max-age=604800
+/trial3d/*.wav
+  Cache-Control: public, max-age=604800

@@ -88,6 +88,26 @@ test('Only signed runs are counted. Errors are categories. Hidden tabs never pul
   assert.deepEqual(p.events(), ['visit','error','resume','finish','resume','leave']);
 });
 
+test('Failure reasons are category-scoped tags, never exception text or URLs', () => {
+  const p = page(), visit = p.latest().visit;
+  for (const [error, tags] of [
+    ['load', ['load_timeout','load_webgl','load_module','load_image','load_render','load_unknown']],
+    ['auth', ['auth_timeout','auth_network','auth_http','auth_response']]
+  ]) {
+    for (const reason of tags) {
+      p.stats.error(error, reason);
+      assert.deepEqual(p.latest(), { event:'error', visit, browser:'edge', error, reason });
+    }
+  }
+  for (const [error, invalid] of [
+    ['load','auth_timeout'],['auth','load_image'],['lag','load_webgl'],
+    ['load','https://example.test/secret'],['auth',{message:'private text'}],['load', undefined]
+  ]) {
+    p.stats.error(error, invalid);
+    assert.deepEqual(p.latest(), { event:'error', visit, browser:'edge', error });
+  }
+});
+
 test('A short-lived visit is reused across tabs, rotates after inactivity, and supports opt-out', () => {
   const storage = new Map();
   const a = page({storage}), b = page({storage});

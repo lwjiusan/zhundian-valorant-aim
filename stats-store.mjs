@@ -8,6 +8,27 @@ const dateOf = day => new Date(day * DAY).toISOString().slice(0, 10);
 const phases = () => ({ coarse: 0, fine: 0, validation: 0, other: 0 });
 const browsers = () => ({ chrome: 0, edge: 0, firefox: 0, safari: 0, other: 0 });
 const sensBins = ['<0.100', '0.100–0.199', '0.200–0.299', '0.300–0.399', '0.400–0.499', '≥0.500'];
+export const FAILURE_REASONS = {
+  load: ['load_timeout','load_webgl','load_module','load_image','load_render','load_unknown'],
+  auth: ['auth_timeout','auth_network','auth_http','auth_response']
+};
+const failureBit = {load:1, auth:2};
+
+function emptyDetails() {
+  return {
+    affected: { load: 0, auth: 0, either: 0 },
+    covered: { load: 0, auth: 0 },
+    reasons: Object.fromEntries(Object.values(FAILURE_REASONS).flat().map(key => [key, 0]))
+  };
+}
+
+// Existing days retain their original totals. Do not infer affected visits or
+// causes from events that arrived before per-visit counting was introduced.
+function parseCounts(raw) {
+  const counts = JSON.parse(raw);
+  counts.details ??= emptyDetails();
+  return counts;
+}
 
 function empty() {
   return {
@@ -18,7 +39,7 @@ function empty() {
     sens: Object.fromEntries(sensBins.map(label => [label, 0])),
     browser: browsers(), open: phases(),
     errors: { auth: 0, load: 0, capture: 0, lag: 0, storage: 0 },
-    errorsByBrowser: browsers()
+    errorsByBrowser: browsers(), details: emptyDetails()
   };
 }
 
@@ -49,6 +70,8 @@ export class StatsStore {
     sql.exec('CREATE TABLE IF NOT EXISTS stats_global (id INTEGER PRIMARY KEY, since INTEGER, finished INTEGER, today INTEGER)');
     sql.exec('CREATE TABLE IF NOT EXISTS stats_days (day INTEGER PRIMARY KEY, counts TEXT NOT NULL)');
     sql.exec('CREATE TABLE IF NOT EXISTS stats_visits (id TEXT PRIMARY KEY, started INTEGER NOT NULL)');
+    sql.exec('CREATE TABLE IF NOT EXISTS stats_affected (id TEXT PRIMARY KEY, flags INTEGER NOT NULL)');
+    sql.exec('CREATE TABLE IF NOT EXISTS stats_detail_start (id INTEGER PRIMARY KEY, since INTEGER NOT NULL)');
     sql.exec('CREATE TABLE IF NOT EXISTS stats_runs (id TEXT PRIMARY KEY, day INTEGER, phase TEXT, seen INTEGER)');
     sql.exec('CREATE INDEX IF NOT EXISTS stats_retention ON stats_runs(day)');
     sql.exec('CREATE INDEX IF NOT EXISTS stats_recent ON stats_runs(seen) WHERE phase IS NOT NULL');
@@ -56,6 +79,10 @@ export class StatsStore {
 
   // Never set the first collection time when the owner opens an empty dashboard.
   prepare(day, now, writing) {
+    if (writing && !this.detailsStarted) {
+      this.sql.exec('INSERT OR IGNORE INTO stats_detail_start VALUES(1, ?)', now);
+      this.detailsStarted = true;
+    }
     if (this.day === day) return;
     const sql = this.sql;
     const [info] = sql.exec('SELECT today FROM stats_global WHERE id=1').toArray();
@@ -64,6 +91,7 @@ export class StatsStore {
       sql.exec('INSERT INTO stats_global VALUES(1, ?, 0, ?)', now, day);
     } else if (info.today < day) {
       sql.exec('DELETE FROM stats_visits');
+      sql.exec('DELETE FROM stats_affected');
       sql.exec('DELETE FROM stats_runs WHERE day < ?', day - 29);
       sql.exec('DELETE FROM stats_days WHERE day < ?', day - 29);
       sql.exec('UPDATE stats_global SET today=? WHERE id=1', day);
@@ -79,7 +107,7 @@ export class StatsStore {
 
   load(day) {
     const [row] = this.sql.exec('SELECT counts FROM stats_days WHERE day=?', day).toArray();
-    return row ? JSON.parse(row.counts) : empty();
+    return row ? parseCounts(row.counts) : empty();
   }
 
   save(day, totals) {
@@ -98,6 +126,21 @@ export class StatsStore {
     } else return false;
     if (started) counts.startedVisits++;
     return true;
+  }
+
+  failure({visit, error, reason}, details) {
+    const bit = failureBit[error];
+    if (!bit) return;
+    details.covered[error]++;
+    if (FAILURE_REASONS[error].includes(reason)) details.reasons[reason]++;
+    // One row per affected visit per Shanghai day. A repeated failure adds
+    // to its event counter without writing another row or storing a timeline.
+    const [prior] = this.sql.exec('SELECT flags FROM stats_affected WHERE id=?', visit).toArray();
+    if (prior && (prior.flags & bit)) return;
+    if (!prior) details.affected.either++;
+    details.affected[error]++;
+    this.sql.exec('INSERT INTO stats_affected VALUES(?, ?) ON CONFLICT(id) DO UPDATE SET flags=excluded.flags',
+      visit, (prior?.flags ?? 0) | bit);
   }
 
   record(data, now = Date.now()) {
@@ -121,6 +164,7 @@ export class StatsStore {
       const counts = this.load(day);
       counts.errors[data.error]++;
       counts.errorsByBrowser[data.browser]++;
+      this.failure(data, counts.details);
       this.save(day, counts);
       return;
     }
@@ -180,10 +224,10 @@ export class StatsStore {
     this.prepare(today, now, false);
     const last = today - offset;
     const first = last + 1 - days;
-    const [info] = this.sql.exec('SELECT since, finished FROM stats_global WHERE id=1').toArray();
+    const [info] = this.sql.exec('SELECT since, finished, (SELECT since FROM stats_detail_start WHERE id=1) AS detailSince FROM stats_global WHERE id=1').toArray();
     // Serve the fixed trend and the selected range from one consistent read.
     const rows = this.sql.exec('SELECT day, counts FROM stats_days WHERE day BETWEEN ? AND ?', today-29, today).toArray();
-    const byDay = new Map(rows.map(r => [r.day, JSON.parse(r.counts)]));
+    const byDay = new Map(rows.map(r => [r.day, parseCounts(r.counts)]));
     const series = [];
     const sum = empty();
     for (let day = today-29; day <= today; day++) {
@@ -212,7 +256,8 @@ export class StatsStore {
       since: info?.since ?? null, totalFinished: info?.finished ?? 0, live, daily,
       ...(days === 30 ? {} : {series}),
       totals: { visits, startedVisits, starts, finished, completedStarts, unreliable, avgSeconds },
-      breakdown: { look, duration, dpi, sens, browser, drop: open }, errors, errorsByBrowser
+      breakdown: { look, duration, dpi, sens, browser, drop: open }, errors, errorsByBrowser,
+      errorDetails: { since: info?.detailSince ?? null, ...sum.details }
     };
   }
 }

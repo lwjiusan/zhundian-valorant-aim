@@ -1,4 +1,4 @@
-import { StatsStore } from './stats-store.mjs';
+import { FAILURE_REASONS, StatsStore } from './stats-store.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const EVENTS = ['visit', 'pulse', 'start', 'resume', 'pause', 'leave', 'finish', 'error'];
@@ -22,6 +22,7 @@ export async function cleanEvent(raw, secret, sign, matches) {
   if (raw.event === 'error') {
     if (!PROBLEMS.includes(raw.error)) return null;
     data.error = raw.error;
+    if (FAILURE_REASONS[data.error]?.includes(raw.reason)) data.reason = raw.reason;
     return data;
   }
   if (raw.event === 'visit' || (raw.event === 'pulse' && !raw.run)) return data;

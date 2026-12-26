@@ -198,3 +198,32 @@ test('privacy opt-outs, invalid events and an optional historical snapshot never
   assert.equal(result.totals.visits, 0);
   assert.equal(result.totals.starts, 0);
 });
+
+test('only the owner receives failure counts, whitelisted reasons and daily deduplicated impact', async t => {
+  const { get, post, adminCookie } = setup(t);
+  const admin = await adminCookie();
+  const detail = { event:'error', visit:crypto.randomUUID(), browser:'edge', error:'load' };
+  const page = await (await get('/admin', admin)).text();
+  assert.match(page, /id="load-errors"/);
+  assert.match(page, /id="auth-errors"/);
+  assert.doesNotMatch(await (await get('/admin')).text(), /id="load-errors"/);
+  assert.equal((await post(event, {...detail, reason:'load_image'}, {DNT:'1'})).status, 204);
+  for (const reason of ['load_image','load_image','auth_timeout',null,'private URL',{},'__proto__']) {
+    assert.equal((await post(event, {...detail, reason})).status, 204);
+  }
+  assert.equal((await post(event, {...detail,error:'auth',reason:'auth_http'})).status, 204);
+  assert.equal((await post(event, {...detail,error:'lag',reason:'load_timeout'})).status, 204);
+  assert.equal((await get(report)).status, 401);
+  const snapshot = await (await get(report, admin)).json();
+  const { affected, covered, reasons, since } = snapshot.errorDetails;
+  assert.equal(since, startTime);
+  assert.equal(snapshot.errors.load, 7);
+  assert.equal(snapshot.errors.auth, 1);
+  assert.deepEqual(affected, {load:1, auth:1, either:1});
+  assert.deepEqual(covered, {load:7, auth:1});
+  assert.equal(reasons.load_image, 2);
+  assert.equal(reasons.auth_http, 1);
+  assert.equal(Object.values(reasons).reduce((a,b)=>a+b), 3);
+  assert(!JSON.stringify(snapshot).includes(detail.visit));
+  assert.doesNotMatch(JSON.stringify(snapshot), /private URL|__proto__/);
+});

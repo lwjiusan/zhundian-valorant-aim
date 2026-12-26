@@ -232,9 +232,86 @@ for(const button of swatches)button.onclick=()=>setCrosshairColor(button.dataset
 $('crosshair-color').oninput=e=>setCrosshairColor(e.target.value,false);
 $('crosshair-color').onchange=e=>setCrosshairColor(e.target.value);
 $('crosshair-color-reset').onclick=()=>setCrosshairColor(null);
-// Only the current visit to this appearance can open an arena. Keep the
-// successful module and decoded images when returning for another session.
-let combatLoad,entry,importRetry=0;
+// A visit to the preparation page owns one job. Never let a late response
+// reopen the arena after a switch to classic or a return to the home screen.
+let combatLoad,entry,combatSurface,importRetry=0;
+const combatBuild='cold1';
+const primaryImages=new Map();
+const loadMessages={
+ load_timeout:'等待人物靶资源已超过 45 秒。请检查网络后重试。',
+ load_webgl:'浏览器未能启动 3D 图形（WebGL 2）。请开启图形加速并重启浏览器。',
+ load_module:'未能下载人物靶程序，请检查网络后重试。',
+ load_image:'未能加载人物或枪械图片，请检查网络后重试。',
+ load_render:'人物靶画面初始化失败，请重试或重启浏览器。'
+};
+function loadFailure(reason){return Object.assign(Error(loadMessages[reason]),{reason});}
+function combatCanvas(){
+ if(combatSurface&&!combatSurface.gl.isContextLost())return combatSurface.canvas;
+ const canvas=document.createElement('canvas');
+ // Reuse the tested context in Three instead of allocating a second one.
+ for(const antialias of [true,false]){
+  try{
+   const gl=canvas.getContext('webgl2',{antialias,alpha:true});
+   if(gl&&!gl.isContextLost()){
+    combatSurface={canvas,gl};
+    return canvas;
+   }
+  }catch{/* Try again without multisampling. */}
+ }
+ throw loadFailure('load_webgl');
+}
+function abortableDelay(ms,signal){
+ return new Promise(resolve=>{
+  const timer=setTimeout(done,ms);
+  function done(){
+   clearTimeout(timer);
+   signal.removeEventListener('abort',done);
+   resolve();
+  }
+  signal.addEventListener('abort',done,{once:true});
+ });
+}
+async function retryAsset(job,reason,fetchAsset,optional=false){
+ const signal=job.controller.signal;
+ const delays=[400,1000,2200];
+ for(let i=0;!signal.aborted;i++){
+  try{return await fetchAsset(i);}
+  catch{
+   if(signal.aborted||i===delays.length)break;
+   if(!optional)job.progress('连接中断，正在重试 '+(i+1)+'/3');
+   await abortableDelay(delays[i],signal);
+  }
+ }
+ throw loadFailure(reason);
+}
+async function combatImage(job,name,optional=false){
+ if(primaryImages.has(name))return primaryImages.get(name);
+ const signal=job.controller.signal;
+ const image=await retryAsset(job,'load_image',async attempt=>{
+  const img=new Image();
+  img.fetchPriority=optional?'low':'high';
+  const cancel=()=>img.removeAttribute('src');
+  const timer=optional?setTimeout(cancel,12000):null;
+  signal.addEventListener('abort',cancel,{once:true});
+  try{
+   img.src='./trial3d/'+name+'.png?v=frames1'+(attempt?'&retry='+attempt:'');
+   await img.decode();
+   if(signal.aborted||!img.naturalWidth)throw Error();
+   return img;
+  }finally{
+   clearTimeout(timer);
+   signal.removeEventListener('abort',cancel);
+  }
+ },optional);
+ if(!optional&&!signal.aborted)primaryImages.set(name,image);
+ return image;
+}
+function discardRenderer(){
+ combatLoad?.controller.abort();
+ combatLoad=null;
+ combatSurface=null;
+ importRetry++;
+}
 // A settings edit invalidates only the request made with the old values.
 // Reuse the pending assets for the next click.
 function invalidateSettings(){
@@ -247,7 +324,7 @@ function invalidateSettings(){
 $('prepare').addEventListener('input',invalidateSettings);
 $('prepare').addEventListener('click',e=>{
  const button=e.target.closest('button');
- if(button&&button.id!=='prepare-start'&&!button.dataset.look)invalidateSettings();
+ if(button&&button.id!=='prepare-start'&&button.id!=='load-classic'&&!button.dataset.look)invalidateSettings();
 },true);
 function cancelEntry(){
  entry=null;
@@ -255,6 +332,7 @@ function cancelEntry(){
  $('load-classic').hidden=true;
  if(combatLoad&&!combatLoad.ready){
   clearTimeout(combatLoad.timer);
+  clearTimeout(combatLoad.slow);
   combatLoad.controller.abort();
   combatLoad=null;
  }
@@ -262,41 +340,74 @@ function cancelEntry(){
 }
 function warmCombat(){
  if(!settings.combat)return;
+ const readyText='人物靶加载完成 100% · 进入后先检测 5 秒流畅度。';
+ if(combatLoad?.ready&&combatSurface.gl.isContextLost())discardRenderer();
  if(combatLoad){
-  if(combatLoad.ready)$('capture-help').textContent='人物靶加载完成 100% · 进入后先检测 5 秒流畅度。';
-  if(settings.sound)combatLoad.module?.loadSounds();
+  if(combatLoad.ready){
+   $('capture-help').textContent=readyText;
+   if(settings.sound)combatLoad.module.loadSounds();
+  }
   return combatLoad;
  }
+ $('load-classic').hidden=true;
  const job=combatLoad={controller:new AbortController()};
- // Count completed tasks: module and stage, each image decode, GPU upload.
- function progress(percent){
-  if(combatLoad!==job)return;
-  $('capture-help').innerHTML='<progress aria-label="人物靶加载进度" max="100" value="'+percent+'" style="max-width:32%;height:.45em;vertical-align:middle;accent-color:var(--red)"></progress>　人物靶加载中 '+percent+'%';
- }
- function fail(message){
-  if(combatLoad!==job)return;
-  if(!job.module)importRetry++;
+ const current=()=>combatLoad===job;
+ let completed=0;
+ job.progress=(label='人物靶加载中')=>{
+  if(!current()||job.ready)return;
+  const percent=completed*25;
+  $('capture-help').innerHTML='<progress aria-label="人物靶加载进度" max="100" value="'+percent+'" style="max-width:32%;height:.45em;vertical-align:middle;accent-color:var(--red)"></progress>　'+label+' '+percent+'%';
+ };
+ function received(resource){completed++;job.progress();return resource;}
+ function fail(reason){
+  if(!current()||job.ready)return;
+  if(reason==='load_render'||reason==='load_webgl')combatSurface=null;
+  if(!job.module||!combatSurface)importRetry++;
   cancelEntry();
   renderCalibrationStatus(pendingResume?read(sessionKey(settings.duration),null):null);
-  showLoadError(message);
+  showLoadError(reason);
  }
- job.timer=setTimeout(()=>fail('人物靶加载超过 15 秒。'),15000);
- progress(0);
+ job.timer=setTimeout(()=>fail('load_timeout'),45000);
+ job.slow=setTimeout(()=>{
+  if(!current()||job.ready)return;
+  job.progress('加载较慢，仍在连接');
+  offerClassic();
+ },8000);
+ job.progress();
  job.promise=(async()=>{
   try{
-   job.module=await import('./trial3d/range.js?v=sight1'+(importRetry?'&retry='+importRetry:''));
-   if(combatLoad!==job)return;
-   if(settings.sound)job.module.loadSounds();
-   await job.module.prepareResources((n,total)=>progress(Math.floor(100*(1+n)/(total+2))),job.controller.signal);
-   if(combatLoad!==job)return;
+   const surface=combatCanvas();
+   const program=retryAsset(job,'load_module',async()=>{
+    // Each build is a single self-contained ES module. A new URL also
+    // recovers when the browser caches a failed dynamic import.
+    const revision=importRetry;
+    try{
+     return await import('./trial3d/range.min.js?v='+combatBuild+(revision?'&retry='+revision:''));
+    }catch(error){
+     if(current())importRetry++;
+     throw error;
+    }
+   }).then(module=>{job.module=module;return received(module);});
+   const [module,gun,stand]=await Promise.all([
+    program,combatImage(job,'weapon/0').then(received),combatImage(job,'actors/stand').then(received)
+   ]);
+   if(!current())return;
+   if(combatSurface.gl.isContextLost())throw loadFailure('load_webgl');
+   module.prepareResources(surface,gun,stand);
+   if(combatSurface.gl.isContextLost())throw loadFailure('load_webgl');
    job.ready=true;
-   $('capture-help').textContent='人物靶加载完成 100% · 进入后先检测 5 秒流畅度。';
+   $('capture-help').textContent=readyText;
+   $('load-classic').hidden=true;
+   // The sight, target and hit test are already usable. Animations and
+   // sounds may finish in the background, or fail without blocking entry.
+   module.loadAnimations(name=>combatImage(job,name,true));
+   if(settings.sound)module.loadSounds();
   }catch(error){
-   if(combatLoad===job){
-    console.warn('人物靶加载失败',error);
-    fail('人物靶未能加载。');
-   }
-  }finally{clearTimeout(job.timer);}
+   if(current())fail(error.reason||'load_render');
+  }finally{
+   clearTimeout(job.timer);
+   clearTimeout(job.slow);
+  }
  })();
  return job;
 }
@@ -330,7 +441,7 @@ for(const b of document.querySelectorAll('.brand'))b.onclick=e=>{e.preventDefaul
 for(const b of document.querySelectorAll('[data-dpi]'))b.onclick=()=>{const n=Number(b.dataset.dpi);if(settings.dpi!==n)settings.cal=null;settings.dpi=n;persist();refresh();};
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{settings.mode=b.dataset.mode;persist();refresh();};
 $('dpi').onchange=()=>{try{config();refresh();$('prepare-error').hidden=true;}catch(e){$('prepare-error').textContent=e.message;$('prepare-error').hidden=false;}};
-$('sound').onchange=()=>{settings.sound=$('sound').checked;persist();if(settings.sound&&settings.combat)combatLoad?.module?.loadSounds();};
+$('sound').onchange=()=>{settings.sound=$('sound').checked;persist();if(settings.sound&&settings.combat&&combatLoad?.ready)combatLoad.module.loadSounds();};
 for(const [key,prefix] of resumeSlots){
  $(prefix+'resume-btn').onclick=()=>{const s=read(key,null);if(!s)return;settings={...s.config};prepare(settings.duration,true);};
  $(prefix+'restart-session').onclick=()=>{
@@ -527,13 +638,17 @@ function switchToClassic(){
  else settings.combat=false;
  prepare(duration,!!saved,original);
 }
-function showLoadError(message){
- stats('error','load');
- showStartError(Error(message+(pendingResume?'可重试，原有进度已保留。':'可重试或切换到经典红球。')));
- $('capture-help').textContent='';
- if(!$('capture-help').hidden)$('prepare-start').textContent='重新加载人物靶';
+function offerClassic(){
  $('load-classic').textContent=classicOption(settings.duration).label;
  $('load-classic').hidden=false;
+}
+function showLoadError(reason){
+ stats('error','load',reason);
+ const tip=pendingResume?'原有进度已保留。':'也可先用经典红球。';
+ showStartError(Error((loadMessages[reason]||'人物靶加载失败，请重试。')+tip));
+ $('capture-help').textContent='';
+ if(!$('capture-help').hidden)$('prepare-start').textContent='重新加载人物靶';
+ offerClassic();
 }
 $('load-classic').onclick=switchToClassic;
 function showProbeActions(offerClassic){
@@ -728,11 +843,22 @@ function enterArena(session){
   applyCrosshair(active.config);
   const reticle=C.withColor(currentCrosshair,currentColor);
   try{
+   if(active.config.combat&&combatSurface.gl.isContextLost())throw loadFailure('load_webgl');
    range=active.config.combat?new CombatRange(reticle,quality):
     window.makeRange('game',active.config.mode,false,reticle,validBackground(active.config.classicBackground));
    range.resize();
    range.reset();
-  }catch(error){if(active.config.combat)stats('error','load');throw error;}
+  }catch(error){
+   // Roll back the partially opened scene without touching a saved run.
+   const combat=active.config.combat;
+   $('arena').hidden=true;
+   range?.destroy?.();
+   range=active=null;
+   if(!combat)throw error;
+   discardRenderer();
+   showLoadError(error.reason||'load_render');
+   return;
+  }
   $('hud-type').textContent=durationName(active.config.duration)+(active.config.combat?' · 人物靶':'');
   hudAt=0;
   updateHud();

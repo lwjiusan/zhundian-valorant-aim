@@ -6,6 +6,10 @@
   const preference = 'zhundian-stats-off';
   const visitKey = 'zhundian-visit';
   const idleLimit = 30 * 60 * 1000;
+  const reasons = {
+    load: ['load_timeout','load_webgl','load_module','load_image','load_render','load_unknown'],
+    auth: ['auth_timeout','auth_network','auth_http','auth_response']
+  };
   const dnt = navigator.globalPrivacyControl === true ||
     [navigator.doNotTrack, window.doNotTrack, navigator.msDoNotTrack].some(v => v === '1' || v === 'yes');
   const settings = document.getElementById('stats-settings');
@@ -110,8 +114,10 @@
       emit('finish', result);
       current = clock = null;
     },
-    error(error) {
-      if (['auth', 'load', 'capture', 'lag', 'storage'].includes(error)) emit('error', {error});
+    error(error, reason) {
+      if (!['auth', 'load', 'capture', 'lag', 'storage'].includes(error)) return;
+      // No exception text, resource URLs or codes leave the browser.
+      emit('error', reasons[error]?.includes(reason) ? {error, reason} : {error});
     }
   };
 

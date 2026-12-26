@@ -1,4 +1,7 @@
 import protocol from './dist/protocol.js';
+import { handleOwnerState, isOwner, loginOwner, logoutOwner } from './owner-auth.mjs';
+import { cleanEvent, handleStatsState, statsRequest, ticketFor } from './stats-api.mjs';
+import { adminPage } from './admin-page.mjs';
 
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
@@ -150,7 +153,10 @@ async function createSession(request, env) {
     crosshairCode: typeof input.crosshairCode === 'string' ? input.crosshairCode : undefined
   };
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-  return json(protocol.create(config, seed, crypto.randomUUID(), new Date().toISOString()));
+  const session = protocol.create(config, seed, crypto.randomUUID(), new Date().toISOString());
+  // A measurement failure must not block a player from starting a test.
+  try { session.statsTicket = await ticketFor(session,env.PASSCODE_SECRET,sign); } catch {}
+  return json(session);
 }
 
 async function getAdminCodes(request, env) {
@@ -175,7 +181,10 @@ export class AccessState {
   }
 
   async fetch(request) {
-    if (new URL(request.url).pathname === '/notify') {
+    const path = new URL(request.url).pathname;
+    if (path.startsWith('/owner/')) return handleOwnerState(request,this.state);
+    if (path.startsWith('/stats/')) return handleStatsState(request,this);
+    if (path === '/notify') {
       const { time } = await request.json();
       return this.state.blockConcurrencyWhile(() => this.notify(time));
     }
@@ -238,9 +247,51 @@ export class AccessState {
   }
 }
 
+async function adminRoute(request, env, url) {
+  const {pathname} = url;
+  const onDevice = ['127.0.0.1','localhost','[::1]'].includes(url.hostname);
+  if (!onDevice && url.protocol !== 'https:') return json({error:'请使用 HTTPS 访问。'},403);
+  const preview = onDevice && env.LOCAL_STATS_PREVIEW === '1';
+  if (pathname === '/admin' || pathname === '/admin/') {
+    if (request.method !== 'GET') return json({error:'请求方式无效。'},405);
+    return adminPage(await isOwner(request,env),preview);
+  }
+  const origin = request.headers.get('Origin');
+  if (origin && origin !== url.origin) return json({error:'请求来源无效。'},403);
+  if (pathname === '/api/admin/report' && request.method === 'GET') {
+    if (!await isOwner(request,env)) return json({error:'请重新登录。'},401);
+    const period = url.searchParams.get('period') || 'today';
+    if (!['today','yesterday','7','30'].includes(period)) return json({error:'日期范围无效。'},400);
+    return statsRequest(env,'snapshot',{days:Number(period) || 1,offset:period === 'yesterday' ? 1 : 0});
+  }
+  if (request.method !== 'POST' || origin !== url.origin) return json({error:'请求来源或方式无效。'},403);
+  if (pathname === '/api/admin/login') return loginOwner(request,env);
+  if (pathname === '/api/admin/logout') return logoutOwner(request,env);
+  return json({error:'未找到接口。'},404);
+}
+
+async function receiveStats(request,env,url) {
+  if (request.method !== 'POST' || request.headers.get('Origin') !== url.origin) return json({ok:false},403);
+  if (request.headers.get('DNT') === '1' || request.headers.get('Sec-GPC') === '1') return new Response(null,{status:204});
+  if (!(env.PASSCODE_SECRET?.length >= 32)) return json({ok:false},503);
+  const data = await cleanEvent(await readJson(request), env.PASSCODE_SECRET, sign, matches);
+  if (!data) return json({ok:false},400);
+  const bucket = await sign(env.PASSCODE_SECRET, 'stats-limit:' + Math.floor(Date.now()/60000) + ':' +
+    (request.headers.get('CF-Connecting-IP') || 'local'));
+  return statsRequest(env,'record',{data,bucket:bucket.slice(0,24)});
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    try {
+      if (url.pathname === '/admin' || url.pathname === '/admin/' || url.pathname.startsWith('/api/admin/')) {
+        return await adminRoute(request,env,url);
+      }
+      if (url.pathname === '/api/stats/event') return await receiveStats(request,env,url);
+    } catch {
+      return json({error:'统计服务暂不可用。'},503);
+    }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
     if (!['/api/access/verify', '/api/access/session', '/api/access/admin'].includes(url.pathname)) {
       return json({ error: '未找到接口。' }, 404);

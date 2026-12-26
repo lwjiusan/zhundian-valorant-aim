@@ -17,9 +17,11 @@
         signal: AbortSignal.timeout(10000)
       });
     } catch {
+      window.ZhundianStats?.error('auth');
       throw Error('无法连接口令验证服务，请稍后重试。');
     }
     const data = await response.json().catch(() => null);
+    if (response.status >= 500 || !data) window.ZhundianStats?.error('auth');
     if (!data) throw Error('口令验证服务暂不可用，请稍后重试。');
     return { response, data };
   }

@@ -179,7 +179,15 @@
 </main>
 <main id="history" class="page" hidden><div class="section-intro"><div class="eyebrow">YOUR SESSIONS</div><h1>每一次，都有据可查。</h1><p>记录保存在当前浏览器。清理浏览器数据会删除记录，建议导出需要保留的报告。</p></div><div id="history-list"></div></main>
 <main id="report" class="page" hidden></main>
-<footer><a class="brand" href="#home"><span class="brand-mark">⌖</span><b>准点</b></a><span>独立制作，非 Riot 官方产品 · 不读取游戏进程</span><button class="text-link" id="footer-method">方法与边界 ↗</button></footer>
+<footer><a class="brand" href="#home"><span class="brand-mark">⌖</span><b>准点</b></a><span>独立制作，非 Riot 官方产品 · 不读取游戏进程</span><button class="text-link" id="footer-method">方法与边界 ↗</button><button class="text-link" id="stats-settings" type="button" aria-haspopup="dialog" aria-controls="stats-dialog" hidden>匿名统计</button></footer>
+<dialog id="stats-dialog" aria-labelledby="stats-title">
+ <button type="button" class="close" aria-label="关闭">×</button>
+ <h2 id="stats-title">匿名统计</h2>
+ <p>为了解靶场使用情况和排查故障，准点会统计访问、浏览器类型、测试模式、DPI、阶段、用时、推荐灵敏度和异常类型。</p>
+ <p>统计使用临时访次编号和每场单独的测试编号。访次编号在 30 分钟无活动后失效。鼠标轨迹和完整报告不会上传。</p>
+ <p id="stats-status" role="status"></p>
+ <button type="button" id="stats-toggle" class="outline" style="margin-top:16px">关闭匿名统计</button>
+</dialog>
 <dialog id="update-notice" aria-labelledby="update-title">
  <div class="update-scroll" role="region" aria-label="更新详情" tabindex="0" autofocus>
   <header class="update-cover">
@@ -266,5 +274,6 @@
   <div class="passcode-actions"><button id="passcode-submit" class="primary" type="submit">验证并进入</button><button id="passcode-cancel" class="outline" type="button">取消</button></div>
  </form>
 </dialog>
-<script src="./access.js?v=focus2"></script>
-<script src="./crosshair.js?v=sight1"></script><script src="./engine.js?v=classic-bg1"></script><script src="./protocol.js?v=focus2"></script><script src="./targets.js?v=1"></script><script src="./scene.js?v=classic-bg1"></script><script src="./app.js?v=aim-tip1"></script></body></html>
+<script async src="./telemetry.js?v=stats1"></script>
+<script src="./access.js?v=stats1"></script>
+<script src="./crosshair.js?v=sight1"></script><script src="./engine.js?v=classic-bg1"></script><script src="./protocol.js?v=focus2"></script><script src="./targets.js?v=1"></script><script src="./scene.js?v=classic-bg1"></script><script src="./app.js?v=stats1"></script></body></html>

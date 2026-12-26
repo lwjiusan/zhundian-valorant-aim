@@ -1,6 +1,8 @@
 (function(){'use strict';
 const $=id=>document.getElementById(id),P=window.Protocol,A=window.Aim,C=window.Crosshair,KEY='zhundian-v2',SESSION=KEY+'-session',TUNE_SESSION=KEY+'-tune-session',TUNE_ORIGINAL=KEY+'-tune-original',CROSSHAIR=KEY+'-crosshair';
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f;}catch{return f;}};
+// Diagnostics are optional and must never interrupt entry, scoring, or saving.
+const stats=(action,...args)=>{try{window.ZhundianStats?.[action](...args);}catch{}};
 let toastTimer,settings={dpi:800,duration:'deep',mode:'fps',sound:true,cal:null,...read(KEY+'-settings',{})},history=read(KEY+'-history',[]),legacy=read('zhundian-v1-history',[]),view='home',active=null,run=null,range=null,preview=window.makeRange('preview','fps',true),purpose=null,raw=false,pendingResume=false,capturePending=false,lastFrame=performance.now(),previewFrame=0,hudAt=0,feedbackUntil=0,stageUntil=0,audio=null,calTrials=[],calCapture=null,calGuard=0;
 settings.combat??=settings.mode==='fps';
 if(!Array.isArray(history))history=[];if(!Array.isArray(legacy))legacy=[];
@@ -350,7 +352,9 @@ function method(){
 $('method-btn').onclick=method;$('home-method').onclick=method;$('footer-method').onclick=method;
 function saveSession(){
  if(!active)return;
+ const failed=active.saveFailed;
  active.saveFailed=!write(sessionKey(active.config.duration,active.config.combat),active);
+ if(!failed&&active.saveFailed)stats('error','storage');
  storageNotice();
 }
 function storageNotice(){
@@ -418,6 +422,7 @@ function commitSegment(){
   active=next;run=null;if(active.index<active.plan.length)saveSession();return true;
  }catch(e){
   run=null;release();active.lastIssue=e.message;
+  stats('pause');
   overlay('进度异常，已停止测试',e.message+'。请复制诊断信息反馈。','无法安全继续',()=>{},'CHECK');
   $('overlay-action').disabled=true;
   $('overlay-exit').textContent='返回首页';
@@ -488,6 +493,7 @@ function checkFrame(now){
   return;
  }
  probeResult=assess(probe);
+ if(probeResult.bad)stats('error','lag');
  probe=null;
  if(run){
   alertAcknowledged=probeResult.bad;
@@ -522,6 +528,7 @@ function switchToClassic(){
  prepare(duration,!!saved,original);
 }
 function showLoadError(message){
+ stats('error','load');
  showStartError(Error(message+(pendingResume?'可重试，原有进度已保留。':'可重试或切换到经典红球。')));
  $('capture-help').textContent='';
  if(!$('capture-help').hidden)$('prepare-start').textContent='重新加载人物靶';
@@ -569,6 +576,8 @@ function monitorFrame(dt){
 function pause(reason,health=null){
  if(!run||run.paused||run.waiting||run.seg.phase==='rest')return;
  run.paused=true;active.pauses++;interrupt(reason);discardInterruptedTarget();saveSession();release();
+ if(health)stats('error','lag');
+ stats('pause');
  liveWindow=null;
  probeResult=health;
  const quick=active.config.duration==='quick';
@@ -718,10 +727,12 @@ function enterArena(session){
   range?.destroy?.();
   applyCrosshair(active.config);
   const reticle=C.withColor(currentCrosshair,currentColor);
-  range=active.config.combat?new CombatRange(reticle,quality):
-   window.makeRange('game',active.config.mode,false,reticle,validBackground(active.config.classicBackground));
-  range.resize();
-  range.reset();
+  try{
+   range=active.config.combat?new CombatRange(reticle,quality):
+    window.makeRange('game',active.config.mode,false,reticle,validBackground(active.config.classicBackground));
+   range.resize();
+   range.reset();
+  }catch(error){if(active.config.combat)stats('error','load');throw error;}
   $('hud-type').textContent=durationName(active.config.duration)+(active.config.combat?' · 人物靶':'');
   hudAt=0;
   updateHud();
@@ -740,12 +751,14 @@ function waitForSegment(){run.waiting=true;range.targets=[];$('shot-feedback').s
 }
 async function acquireAndBegin(){
  if(capturePending||!active||probe)return;const session=active;capturePending=true;$('overlay-action').disabled=true;
+ const first=!pendingResume&&!run&&active.index===0;
  try{if(settings.sound){try{audio??=new(window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();}catch{}}
  if(document.pointerLockElement!==$('game')){const confirmed=await capture();if(active!==session){release();return;}active.input.raw=active.input.raw&&confirmed;if(!confirmed)toast('当前为兼容输入：可体验，但不会生成可照填的游戏设置。');}
  saveSession();$('arena-overlay').hidden=true;lastFrame=performance.now();
  liveWindow=null;
  if(run?.waiting||run?.paused&&active.config.duration!=='quick'){run.gapBurst=0;run.paused=false;run.waiting=false;setKind(P.kindAt(run.seg,run.elapsed));if(run.kind!=='track'&&!run.trial)spawn(run.kind);stage(phaseNames[run.seg.phase]||'本段开始','已开始计时，第一枪即正常判定。');hudAt=0;updateHud();}else beginSegment(true);
- }catch(e){if(active===session){interrupt(e.message);saveSession();overlay('本段未启动',e.message,'点击重试',()=>acquireAndBegin(),'RETRY');}}finally{capturePending=false;$('overlay-action').disabled=run?.seg.phase==='rest'&&run.elapsed<run.seg.duration;}
+ if(run)stats('begin',active,run,first);
+ }catch(e){if(active===session){if(document.pointerLockElement!==$('game'))stats('error','capture');interrupt(e.message);saveSession();overlay('本段未启动',e.message,'点击重试',()=>acquireAndBegin(),'RETRY');}}finally{capturePending=false;$('overlay-action').disabled=run?.seg.phase==='rest'&&run.elapsed<run.seg.duration;}
 }
 function beginSegment(startNow=false){
  const planned=active.plan[active.index];if(!planned){finish();return;}const seg={...planned,adapt:0};range.reset();hudAt=0;range.sens=seg.sens;range.mode=active.config.mode;
@@ -803,7 +816,7 @@ function tickSegment(dt){
  else{if(!run.trial&&run.elapsed>=run.nextAt)spawn(kind);if(run.trial){sampleTrace();if(run.elapsed-run.trial.spawn>=2)endTrial(true);if(scored){if(run.trial?.kind==='micro')run.record.microSeconds+=dt;else run.record.flickSeconds+=dt;}}else if(scored)run.record.flickSeconds+=dt;}
  if(run.elapsed>=seg.duration)completeSegment();updateHud();
 }
-function completeSegment(){if(run.trial)endTrial(true,true);if(!commitSegment())return;if(active.index>=active.plan.length){finish();return;}beginSegment();}
+function completeSegment(){if(run.trial)endTrial(true,true);if(!commitSegment())return;if(active.index>=active.plan.length){finish();return;}stats('pause');beginSegment();}
 function elapsedTotal(){return active.records.reduce((s,r)=>s+r.duration,0)+(run?.elapsed||0);}
 function updateHud(){
  if(!active||performance.now()<hudAt)return;
@@ -824,9 +837,20 @@ function updateHud(){
  text('hud-phase',active.config.mode==='flat'?'平面体验 · 不换算游戏灵敏度':active.config.duration==='quick'?'记录动作 → 估计 → 短验证 → 报告':'粗筛 → 细测 → 验证 → 报告');
 }
 
-function leave(){resetChecks();run=null;release();$('arena').hidden=true;setArenaFullscreen(false);range?.destroy?.();range=null;active=null;refresh();show('home');}
+function leave(){stats('leave');resetChecks();run=null;release();$('arena').hidden=true;setArenaFullscreen(false);range?.destroy?.();range=null;active=null;refresh();show('home');}
 $('overlay-exit').onclick=leave;$('pause-btn').onclick=()=>pause('你暂停了挑战。');
-function finish(){run=null;release();$('arena').hidden=true;setArenaFullscreen(false);range?.destroy?.();range=null;const session={...active,finished:new Date().toISOString()};history.unshift(session);history=history.slice(0,40);const stored=write(KEY+'-history',history);if(stored)try{localStorage.removeItem(sessionKey(session.config.duration,session.config.combat));}catch{}active=null;refresh();report(session);if(!stored)$('report').insertAdjacentHTML('afterbegin','<p role="alert">报告未保存，请在离开前截图。</p>');}
+function finish(){
+ run=null;release();$('arena').hidden=true;setArenaFullscreen(false);range?.destroy?.();range=null;
+ const session={...active,finished:new Date().toISOString()};
+ // A reporting ticket is useful only for an unfinished run, never a shared export.
+ delete session.statsTicket;
+ history.unshift(session);history=history.slice(0,40);
+ const stored=write(KEY+'-history',history);
+ if(stored)try{localStorage.removeItem(sessionKey(session.config.duration,session.config.combat));}catch{}
+ if(!stored)stats('error','storage');
+ active=null;refresh();report(session,true);
+ if(!stored)$('report').insertAdjacentHTML('afterbegin','<p role="alert">报告未保存，请在离开前截图。</p>');
+}
 window.addEventListener('blur',()=>pause('窗口失去焦点。'));
 window.addEventListener('resize',()=>{
  preview.resize();
@@ -910,11 +934,12 @@ function referenceScores(a,facts){
   ${note?`<p class="review-note">${note}</p>`:''}
   <div class="result-facts">${facts}</div></section>`;
 }
-function report(session){
+function report(session,justFinished=false){
  const a=P.analysis(session),c=session.config,tune=a.tune,deep=!!tune||c.duration==='deep',flat=c.mode==='flat',near=[...a.near].sort((x,y)=>x-y),can=a.eligible,point=can,reference=a.reference;let title,value,reason;
  const adjusting=!!tune&&tune.status==='adjust'&&can;
  const keepOriginal=!!tune&&!adjusting&&can;
  const displayed=tune?(adjusting?tune.value:tune.originalSens):a.preferred;
+ if(justFinished)stats('finish',can,displayed);
  if(flat){title='这次，先看清平面控制。';value='平面体验结果';reason='平面光标与游戏视角不是同一种操作模型，因此不把这些倍率换算成无畏契约灵敏度。';}
  else if(!a.raw){title='输入条件还需要确认。';value='暂不生成设置建议';reason='浏览器没有确认未加速原始输入。为了避免错误换算，这次只展示操作数据。请用电脑Chrome或Edge复测。';}
  else if(a.calBad){title='先核对鼠标移动距离。';value='请重新校准';reason=calibrationMessage(c.cal);}

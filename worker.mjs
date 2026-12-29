@@ -6,18 +6,24 @@ import { adminPage } from './admin-page.mjs';
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
 const NOON_UTC = 4 * HOUR;
-const PERIOD_MS = 2 * DAY;
-const FIRST_NEW_PERIOD = Date.UTC(2026, 11, 15) + NOON_UTC;
-// The transition keeps the existing daily period number and its signed browser grants.
-const FIRST_PERIOD_NUMBER = Math.floor((FIRST_NEW_PERIOD - NOON_UTC) / DAY) - 1;
+const TWO_DAYS = 2 * DAY;
+const WEEK = 7 * DAY;
+const TWO_DAY_START = Date.UTC(2026, 11, 15) + NOON_UTC;
+const TWO_DAY_NUMBER = Math.floor((TWO_DAY_START - NOON_UTC) / DAY) - 1;
+// Extend the Dec 27 period in place, keeping its code, browser grants and mail deduplication key.
+const WEEKLY_START = Date.UTC(2026, 11, 27) + NOON_UTC;
+const WEEKLY_NUMBER = TWO_DAY_NUMBER + (WEEKLY_START - TWO_DAY_START) / TWO_DAYS;
 const LOCK_MS = 10 * 60 * 1000;
 const COOKIE = '__Host-zhundian-pass';
 const encoder = new TextEncoder();
 
 function periodAt(now) {
-  const offset = Math.floor((now - FIRST_NEW_PERIOD) / PERIOD_MS);
-  const start = FIRST_NEW_PERIOD + offset * PERIOD_MS;
-  return { number: FIRST_PERIOD_NUMBER + offset, start, end: start + PERIOD_MS };
+  const weekly = now >= WEEKLY_START;
+  const duration = weekly ? WEEK : TWO_DAYS;
+  const epoch = weekly ? WEEKLY_START : TWO_DAY_START;
+  const offset = Math.floor((now - epoch) / duration);
+  const start = epoch + offset * duration;
+  return { number: (weekly ? WEEKLY_NUMBER : TWO_DAY_NUMBER) + offset, start, end: start + duration };
 }
 
 async function sign(secret, value) {
@@ -91,6 +97,10 @@ async function codeDetails(secret, period) {
   return { code, validity, message };
 }
 
+function grantCookie(token, maxAge) {
+  return { 'Set-Cookie': COOKIE + '=' + token + '; Max-Age=' + maxAge + '; Path=/; Secure; HttpOnly; SameSite=Strict' };
+}
+
 async function verifyCode(request, env) {
   const data = await readJson(request);
   if (typeof data?.code !== 'string' || !/^[0-9]{4}$/.test(data.code)) {
@@ -116,9 +126,7 @@ async function verifyCode(request, env) {
   const token = grant + '.' + await sign(env.PASSCODE_SECRET, 'session:' + grant);
   const maxAge = Math.floor((period.end - Date.now()) / 1000);
   if (maxAge <= 0) return json({ error: '口令正在换期，请输入新一期口令。' }, 401);
-  return json({ expiresAt: period.end }, 200, {
-    'Set-Cookie': COOKIE + '=' + token + '; Max-Age=' + maxAge + '; Path=/; Secure; HttpOnly; SameSite=Strict'
-  });
+  return json({ expiresAt: period.end }, 200, grantCookie(token, maxAge));
 }
 
 async function createSession(request, env) {
@@ -156,6 +164,12 @@ async function createSession(request, env) {
   const session = protocol.create(config, seed, crypto.randomUUID(), new Date().toISOString());
   // A measurement failure must not block a player from starting a test.
   try { session.statsTicket = await ticketFor(session,env.PASSCODE_SECRET,sign); } catch {}
+  // Refresh still-valid two-day cookies on the first session before their original expiry.
+  const now = Date.now();
+  if (period.start === WEEKLY_START && now < WEEKLY_START + TWO_DAYS) {
+    const token = [number, nonce, mac].join('.');
+    return json(session, 200, grantCookie(token, Math.floor((period.end - now) / 1000)));
+  }
   return json(session);
 }
 
@@ -310,8 +324,8 @@ export default {
 
   async scheduled(event, env) {
     const { start } = periodAt(event.scheduledTime);
-    // The daily trigger wakes up on off days, but only rollover mornings in UTC can send.
-    if (start < FIRST_NEW_PERIOD || event.scheduledTime >= start + HOUR) return;
+    // Ignore off-day triggers, including callbacks from the previous schedule.
+    if (start < TWO_DAY_START || event.scheduledTime >= start + HOUR) return;
     const notifier = env.ACCESS_STATE.get(env.ACCESS_STATE.idFromName('daily-email'));
     const result = await notifier.fetch('https://internal/notify', {
       method: 'POST', body: JSON.stringify({ time: event.scheduledTime })

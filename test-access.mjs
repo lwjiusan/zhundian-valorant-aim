@@ -46,7 +46,7 @@ function getCodes(env) {
   });
 }
 
-test('transition keeps the current code today and rolls over every two days at noon', async t => {
+test('legacy two-day periods are preserved before the weekly transition', async t => {
   let now = Date.parse('2026-12-14T03:59:58Z');
   t.mock.method(Date, 'now', () => now);
   const env = environment();
@@ -85,6 +85,82 @@ test('transition keeps the current code today and rolls over every two days at n
   assert.match(secondDay.current.validity, /12月15日 12:00.*12月17日 12:00/);
   now = Date.parse('2026-12-17T04:00:00Z');
   assert.equal((await getCodes(env)).current.code, secondDay.next.code);
+});
+
+test('Dec 27 keeps the existing code and grants through Sunday noon, then rolls weekly', async t => {
+  const start = Date.parse('2026-12-27T12:00:00+08:00');
+  const day = 86400000;
+  const end = start + 7 * day;
+  let time = start - 1;
+  t.mock.method(Date, 'now', () => time);
+  const env = environment();
+  const previous = await getCodes(env);
+  time = start;
+  const { current, next } = await getCodes(env);
+  assert.equal(current.code, '2949', 'pre-change code for the test-only secret');
+  assert.equal(previous.next.code, current.code);
+  assert.match(current.validity, /12月27日 12:00.*1月3日 12:00/);
+  assert.match(next.validity, /1月3日 12:00.*1月10日 12:00/);
+  assert.notEqual(current.code, next.code);
+  const verify = await post(env, 'verify', { code: current.code });
+  assert.equal((await verify.json()).expiresAt, end);
+  assert.match(verify.headers.get('Set-Cookie'), /Max-Age=604800;/);
+  const cookie = verify.headers.get('Set-Cookie').split(';')[0];
+  time = start + 2 * day - 1000;
+  const renewed = await post(env, 'session', settings, { Cookie: cookie });
+  assert.equal(renewed.status, 200);
+  assert.ok(renewed.headers.get('Set-Cookie').startsWith(cookie + '; Max-Age=432001;'));
+  for (let i = 2; i <= 6; i++) {
+    time = start + i * day;
+    assert.equal((await getCodes(env)).current.code, current.code);
+    const session = await post(env, 'session', settings, { Cookie: cookie });
+    assert.equal(session.status, 200);
+    assert.equal(session.headers.has('Set-Cookie'), false);
+  }
+  time = end - 1000;
+  assert.equal((await post(env, 'verify', { code: next.code })).status, 401);
+  assert.match((await post(env, 'verify', { code: current.code })).headers.get('Set-Cookie'), /Max-Age=1;/);
+  time = end;
+  assert.deepEqual((await getCodes(env)).current, next);
+  assert.equal((await post(env, 'session', settings, { Cookie: cookie })).status, 401);
+  assert.equal((await post(env, 'verify', { code: current.code })).status, 401);
+  const valid = await post(env, 'verify', { code: next.code });
+  assert.equal((await valid.json()).expiresAt, end + 7 * day);
+  const following = (await getCodes(env)).next;
+  time = end + 7 * day;
+  assert.deepEqual((await getCodes(env)).current, following);
+});
+
+test('weekly mail skips old rollover dates and retries only until accepted', async t => {
+  let time = Date.parse('2026-12-29T04:00:00Z');
+  t.mock.method(Date, 'now', () => time);
+  let attempts = 0;
+  const sent = [];
+  const env = environment(async mail => {
+    if (++attempts === 1) throw Error('retry');
+    sent.push(mail);
+  });
+  const trigger = () => worker.scheduled({ scheduledTime: time }, env);
+  const sunday = Date.parse('2027-01-03T04:00:00Z');
+  for (; time < sunday; time += 86400000) await trigger();
+  assert.equal(attempts, 0);
+  await assert.rejects(trigger());
+  time += 600000;
+  await trigger();
+  time += 1200000;
+  await trigger();
+  assert.equal(attempts, 2);
+  assert.equal(sent.length, 1);
+  assert.ok(sent[0].text.includes((await getCodes(env)).current.message));
+  for (let i = 1; i < 7; i++) {
+    time = sunday + i * 86400000;
+    await trigger();
+  }
+  assert.equal(sent.length, 1);
+  time = sunday + 7 * 86400000;
+  await trigger();
+  assert.equal(sent.length, 2);
+  assert.ok(sent[1].text.includes((await getCodes(env)).current.message));
 });
 
 test('fifth failed attempt blocks verification for ten minutes', async t => {

@@ -12,6 +12,6 @@
   },
   "migrations": [{ "tag": "passcode-v1", "new_sqlite_classes": ["AccessState"] }],
   "send_email": [{ "name": "EMAIL" }],
-  "triggers": { "crons": ["0,10,30 4 * * *"] },
+  "triggers": { "crons": ["0,10,30 4 * * SUN"] },
   "routes": [{ "pattern": "wa.laiborui.top", "custom_domain": true }]
 }
